@@ -1021,11 +1021,11 @@ export function TenantsPage() {
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex flex-wrap gap-2.5">
+              {/* Action Buttons (Full-width stack on mobile, row on desktop) */}
+              <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2.5">
                 <button
                   onClick={() => setShowCollectModal(true)}
-                  className="h-11 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm flex items-center gap-2"
+                  className="h-11 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm flex items-center justify-center gap-2"
                 >
                   <Wallet className="w-4 h-4" />
                   {t('collectRentBtn')}
@@ -1037,7 +1037,7 @@ export function TenantsPage() {
                         setNewRentVal(String(selectedLedger.tenant.monthly_rent));
                         setShowRentChangeModal(true);
                       }}
-                      className="h-11 px-4 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-sm flex items-center gap-2"
+                      className="h-11 px-4 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-sm flex items-center justify-center gap-2"
                     >
                       <Edit3 className="w-4 h-4" />
                       {t('changeRent')}
@@ -1051,7 +1051,7 @@ export function TenantsPage() {
                         setMoveOutBkashTrx('');
                         setShowMoveOutModal(true);
                       }}
-                      className="h-11 px-4 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 font-bold text-sm flex items-center gap-2"
+                      className="h-11 px-4 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 font-bold text-sm flex items-center justify-center gap-2"
                     >
                       <UserMinus className="w-4 h-4" />
                       {t('moveOut')}
@@ -1060,12 +1060,104 @@ export function TenantsPage() {
                 )}
               </div>
 
-              {/* Month-wise Due Ledger Table */}
+              {/* Month-wise Due Ledger: Mobile Cards + Desktop Table */}
               <div>
                 <h3 className="font-extrabold text-slate-800 mb-2">
                   {lang === 'bn' ? 'মাস অনুযায়ী ভাড়া ও বকেয়া হিসাব' : 'Month-wise Rent & Due Ledger'}
                 </h3>
-                <div className="overflow-x-auto border border-slate-200 rounded-xl">
+
+                {/* Mobile Cards (Zero Horizontal Scroll) */}
+                <div className="md:hidden space-y-2.5">
+                  {selectedLedger.bills.length === 0 ? (
+                    <div className="p-4 rounded-xl border border-slate-200 text-center text-xs text-slate-500">
+                      {t('noRecords')}
+                    </div>
+                  ) : (
+                    selectedLedger.bills.map((b) => (
+                      <div
+                        key={b.id}
+                        className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 shadow-2xs"
+                      >
+                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                          <span className="font-extrabold text-slate-900 text-sm">
+                            {formatMonthLabel(b.billing_month, lang)}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
+                                b.status === 'PAID'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : b.status === 'PARTIAL'
+                                    ? 'bg-blue-100 text-blue-800'
+                                    : 'bg-rose-100 text-rose-800'
+                              }`}
+                            >
+                              {b.status}
+                            </span>
+                            {b.isOverdue && (
+                              <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white">
+                                OVERDUE
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 text-xs">
+                          <div className="bg-slate-50 rounded-lg p-2">
+                            <div className="text-[10px] text-slate-500 font-bold">{t('originalRent')}</div>
+                            <div className="font-extrabold text-slate-900 mt-0.5">
+                              {formatBDT(b.base_rent, lang)}
+                            </div>
+                          </div>
+                          <div className="bg-slate-50 rounded-lg p-2">
+                            <div className="text-[10px] text-slate-500 font-bold">
+                              {lang === 'bn' ? 'বিদ্যুৎ' : 'Electricity'}
+                            </div>
+                            <div className="font-extrabold text-slate-900 mt-0.5">
+                              {formatBDT(b.electricity_amount, lang)}
+                            </div>
+                          </div>
+                          <div
+                            className={`rounded-lg p-2 ${
+                              b.discount_amount > 0
+                                ? 'bg-yellow-100 border border-yellow-300'
+                                : 'bg-slate-50'
+                            }`}
+                          >
+                            <div className="text-[10px] text-slate-600 font-bold">{t('discount')}</div>
+                            <div className="font-extrabold text-yellow-950 mt-0.5">
+                              {b.discount_amount > 0 ? `-${formatBDT(b.discount_amount, lang)}` : '—'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 text-xs">
+                          <div className="bg-slate-100 rounded-lg p-2">
+                            <div className="text-[10px] text-slate-600 font-bold">{t('netPayable')}</div>
+                            <div className="font-extrabold text-slate-900 mt-0.5">
+                              {formatBDT(b.total_payable, lang)}
+                            </div>
+                          </div>
+                          <div className="bg-emerald-50 rounded-lg p-2">
+                            <div className="text-[10px] text-emerald-700 font-bold">{t('paid')}</div>
+                            <div className="font-extrabold text-emerald-800 mt-0.5">
+                              {formatBDT(b.amount_paid, lang)}
+                            </div>
+                          </div>
+                          <div className="bg-rose-50 rounded-lg p-2">
+                            <div className="text-[10px] text-rose-700 font-bold">{t('remaining')}</div>
+                            <div className="font-extrabold text-rose-800 mt-0.5">
+                              {formatBDT(b.remaining_amount, lang)}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Desktop Table (Unchanged!) */}
+                <div className="hidden md:block overflow-x-auto border border-slate-200 rounded-xl">
                   <table className="w-full text-sm text-left">
                     <thead className="bg-slate-50 text-xs uppercase text-slate-600">
                       <tr>
@@ -1130,12 +1222,88 @@ export function TenantsPage() {
                 </div>
               </div>
 
-              {/* Payment History with Reprint */}
+              {/* Payment History: Mobile Cards + Desktop Table */}
               <div>
                 <h3 className="font-extrabold text-slate-800 mb-2">
                   {lang === 'bn' ? 'পেমেন্ট ও রসিদ ইতিহাস' : 'Payment & Receipt History'}
                 </h3>
-                <div className="overflow-x-auto border border-slate-200 rounded-xl">
+
+                {/* Mobile Cards (Zero Horizontal Scroll) */}
+                <div className="md:hidden space-y-2.5">
+                  {selectedLedger.payments.length === 0 ? (
+                    <div className="p-4 rounded-xl border border-slate-200 text-center text-xs text-slate-500">
+                      {t('noRecords')}
+                    </div>
+                  ) : (
+                    selectedLedger.payments.map((p) => {
+                      const isInactive = p.status !== 'ACTIVE';
+                      const shortNo = p.receipt_number.match(/(\d+)$/)
+                        ? `#${p.receipt_number.match(/(\d+)$/)![1].slice(-4)}`
+                        : p.receipt_number;
+                      return (
+                        <div
+                          key={p.id}
+                          className={`rounded-xl border p-3.5 space-y-2.5 ${
+                            isInactive
+                              ? 'bg-slate-50 border-slate-200 opacity-70'
+                              : 'bg-white border-slate-200 shadow-2xs'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono font-extrabold text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-900">
+                                  {shortNo}
+                                </span>
+                                {isInactive && (
+                                  <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800">
+                                    {p.status}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs text-slate-500 mt-1">
+                                {formatDateStr(p.payment_date, lang)} • {p.payment_time.slice(0, 5)}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div
+                                className={`font-extrabold text-base ${
+                                  isInactive ? 'line-through text-slate-400' : 'text-slate-900'
+                                }`}
+                              >
+                                {formatBDT(p.amount_received, lang)}
+                              </div>
+                              <span
+                                className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                  p.payment_method === 'BKASH'
+                                    ? 'bg-pink-100 text-pink-800'
+                                    : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {p.payment_method}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                            <span className="text-[11px] text-slate-500 truncate">
+                              {p.entered_by_name} ({p.entered_by_role === 'ADMIN' ? 'Admin' : 'Cashier'})
+                            </span>
+                            <button
+                              onClick={() => openReceipt(p.id)}
+                              className="px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-900 font-bold text-xs inline-flex items-center gap-1 shrink-0"
+                            >
+                              <Printer className="w-3.5 h-3.5" /> POS
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Table (Unchanged!) */}
+                <div className="hidden md:block overflow-x-auto border border-slate-200 rounded-xl">
                   <table className="w-full text-sm text-left">
                     <thead className="bg-slate-50 text-xs uppercase text-slate-600">
                       <tr>
