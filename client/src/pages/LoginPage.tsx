@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { KeyRound, Languages, LogIn, User } from 'lucide-react';
+import { KeyRound, LogIn, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../i18n/LanguageContext';
 
 export function LoginPage() {
   const { login } = useAuth();
-  const { lang, toggleLang, t } = useLanguage();
+  const { lang, setLang, t } = useLanguage();
   const navigate = useNavigate();
 
   const [username, setUsername] = useState('');
@@ -29,20 +29,37 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-teal-950 via-teal-900 to-slate-900 flex flex-col items-center justify-center p-4">
-      {/* Top Language Toggle */}
-      <div className="w-full max-w-md flex justify-end mb-4">
-        <button
-          onClick={toggleLang}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-amber-950 font-bold text-sm shadow-lg"
-        >
-          <Languages className="w-5 h-5" />
-          <span>{lang === 'en' ? 'বাংলায় দেখুন (Bangla)' : 'Switch to English'}</span>
-        </button>
-      </div>
-
+    <div className="min-h-screen bg-gradient-to-br from-teal-950 via-teal-900 to-slate-900 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
-        <div className="bg-teal-800 text-white px-6 py-7 text-center">
+        {/* Card Header with Clean Integrated Language Pill */}
+        <div className="relative bg-teal-800 text-white px-6 pt-5 pb-7 text-center">
+          <div className="flex justify-end mb-2">
+            <div className="inline-flex items-center rounded-xl bg-teal-950/55 p-1 border border-teal-600/50">
+              <button
+                type="button"
+                onClick={() => setLang('bn')}
+                className={`px-3 py-1 rounded-lg text-xs font-extrabold transition ${
+                  lang === 'bn'
+                    ? 'bg-white text-teal-950 shadow-xs'
+                    : 'text-teal-100 hover:text-white'
+                }`}
+              >
+                বাংলা
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`px-3 py-1 rounded-lg text-xs font-extrabold transition ${
+                  lang === 'en'
+                    ? 'bg-white text-teal-950 shadow-xs'
+                    : 'text-teal-100 hover:text-white'
+                }`}
+              >
+                English
+              </button>
+            </div>
+          </div>
+
           <div className="w-20 h-20 rounded-2xl bg-white p-1.5 mx-auto mb-3 flex items-center justify-center shadow-lg overflow-hidden">
             <img src="/logo.png" alt="নিবাস (Nibash) Logo" className="w-full h-full object-contain" />
           </div>
