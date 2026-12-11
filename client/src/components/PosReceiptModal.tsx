@@ -46,10 +46,10 @@ export function PosReceiptModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-3 overflow-y-auto">
-      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden my-4">
+    <div className="fixed inset-0 z-50 h-[100dvh] bg-black/65 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
+      <div className="bg-white rounded-2xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
         {/* Top Controls (Hidden during thermal print) */}
-        <div className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <div className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <Printer className="w-5 h-5 text-teal-400" />
             <h2 className="font-bold text-lg">{t('posReceiptTitle')}</h2>
@@ -59,7 +59,7 @@ export function PosReceiptModal({
           </button>
         </div>
 
-        <div className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        <div className="p-4 sm:p-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
           {/* Mandatory Rule 16 reminder */}
           <div className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-semibold">
             <ShieldAlert className="w-4 h-4 shrink-0 text-amber-700" />

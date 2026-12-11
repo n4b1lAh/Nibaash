@@ -691,10 +691,10 @@ export function PropertiesPage() {
 
       {/* Edit Property Modal */}
       {editingProp && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 h-[100dvh] bg-black/60 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
           <form
             onSubmit={handleSaveEditProperty}
-            className="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl"
+            className="bg-white rounded-2xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] overflow-y-auto p-5 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold">
@@ -758,10 +758,10 @@ export function PropertiesPage() {
 
       {/* Edit Unit Modal */}
       {editingUnit && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 h-[100dvh] bg-black/60 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
           <form
             onSubmit={handleSaveEditUnit}
-            className="bg-white rounded-2xl w-full max-w-md p-5 space-y-3.5 shadow-2xl"
+            className="bg-white rounded-2xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] overflow-y-auto p-5 space-y-3.5 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold">

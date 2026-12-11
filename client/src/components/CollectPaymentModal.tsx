@@ -110,25 +110,25 @@ export function CollectPaymentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden my-4">
+    <div className="fixed inset-0 z-50 h-[100dvh] bg-black/60 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
+      <div className="bg-white rounded-2xl w-full max-w-xl max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="bg-teal-800 text-white px-5 py-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-bold">{t('collectPaymentTitle')}</h2>
-            <p className="text-sm text-teal-100">
+        <div className="bg-teal-800 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+          <div className="min-w-0 pr-2">
+            <h2 className="text-lg sm:text-xl font-bold">{t('collectPaymentTitle')}</h2>
+            <p className="text-xs sm:text-sm text-teal-100 truncate">
               {propertyName} • {unitNumber} • {tenantName}
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white"
+            className="p-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
           {/* Summary Strip */}
           <div className="grid grid-cols-3 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
             <div>

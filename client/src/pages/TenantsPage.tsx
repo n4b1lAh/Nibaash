@@ -632,15 +632,15 @@ export function TenantsPage() {
 
       {/* Add Tenant Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 overflow-y-auto">
-          <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden my-4">
-            <div className="bg-teal-800 text-white px-5 py-4 flex items-center justify-between">
-              <h2 className="text-xl font-bold">{t('addTenant')}</h2>
+        <div className="fixed inset-0 z-50 h-[100dvh] bg-black/60 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
+          <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
+            <div className="bg-teal-800 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+              <h2 className="text-lg sm:text-xl font-bold">{t('addTenant')}</h2>
               <button onClick={() => setShowAddModal(false)} className="p-1.5 rounded-lg bg-teal-700">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <form onSubmit={handleAddTenant} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+            <form onSubmit={handleAddTenant} className="p-4 sm:p-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="sm:col-span-2">
                   <label className="block text-sm font-bold text-slate-800 mb-1">
@@ -849,12 +849,12 @@ export function TenantsPage() {
 
       {/* Tenant Full Profile & Due Ledger Modal */}
       {selectedLedger && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 overflow-y-auto">
-          <div className="bg-white rounded-2xl w-full max-w-4xl shadow-2xl overflow-hidden my-4">
-            <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold flex items-center gap-2">
-                  {selectedLedger.tenant.name}
+        <div className="fixed inset-0 z-50 h-[100dvh] bg-black/60 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
+          <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
+            <div className="bg-slate-900 text-white px-4 sm:px-5 py-3.5 flex items-center justify-between shrink-0">
+              <div className="min-w-0 pr-2">
+                <h2 className="text-lg sm:text-xl font-bold flex items-center gap-2 flex-wrap">
+                  <span className="truncate">{selectedLedger.tenant.name}</span>
                   <span
                     className={`text-xs px-2 py-0.5 rounded-full ${
                       selectedLedger.tenant.status === 'ACTIVE'
@@ -865,20 +865,20 @@ export function TenantsPage() {
                     {selectedLedger.tenant.status}
                   </span>
                 </h2>
-                <p className="text-sm text-slate-300">
+                <p className="text-xs sm:text-sm text-slate-300 truncate">
                   {selectedLedger.tenant.property_name} • {selectedLedger.tenant.unit_number} •{' '}
                   {selectedLedger.tenant.mobile}
                 </p>
               </div>
               <button
                 onClick={() => setSelectedLedger(null)}
-                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700"
+                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-5 space-y-5 max-h-[82vh] overflow-y-auto">
+            <div className="p-4 sm:p-5 space-y-5 flex-1 min-h-0 overflow-y-auto">
               {/* Complete Tenant Profile Details Card */}
               <div className="rounded-2xl border-2 border-slate-200 bg-slate-50/80 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
@@ -1374,10 +1374,10 @@ export function TenantsPage() {
 
       {/* Edit Tenant Profile Info Modal */}
       {showEditInfoModal && selectedLedger && (
-        <div className="fixed inset-0 z-[60] bg-black/65 flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-[60] h-[100dvh] bg-black/65 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
           <form
             onSubmit={handleSaveTenantInfo}
-            className="bg-white rounded-2xl w-full max-w-lg p-5 space-y-3.5 shadow-2xl my-4"
+            className="bg-white rounded-2xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] overflow-y-auto p-5 space-y-3.5 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold">
@@ -1583,10 +1583,10 @@ export function TenantsPage() {
 
       {/* Move Out Modal (with Optional Deposit Clear / Partial Refund / Partial Add) */}
       {showMoveOutModal && selectedLedger && (
-        <div className="fixed inset-0 z-[60] bg-black/65 flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-[60] h-[100dvh] bg-black/65 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
           <form
             onSubmit={handleMoveOut}
-            className="bg-white rounded-2xl w-full max-w-lg p-5 space-y-4 shadow-2xl my-4 max-h-[88vh] overflow-y-auto"
+            className="bg-white rounded-2xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] overflow-y-auto p-5 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-rose-800">{t('moveOut')}</h3>
