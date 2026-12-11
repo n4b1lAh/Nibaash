@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: nibash-property-accounting
+    runtime: node
+    plan: free
+    buildCommand: npm run install:all && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: VAARA_JWT_SECRET
+        generateValue: true

@@ -25,6 +25,7 @@ const __dirname = path.dirname(__filename);
 
 export function createApp(db: AppDatabase) {
   const app = express();
+  app.set('trust proxy', 1);
 
   app.use(
     helmet({
