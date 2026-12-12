@@ -44,7 +44,8 @@ interface DiscountItem {
 }
 
 export function BillingPage() {
-  const { selectedPropertyId } = useAuth();
+  const { user, selectedPropertyId } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
   const { lang, t } = useLanguage();
 
   const [month, setMonth] = useState(getCurrentMonthDhaka());
@@ -354,7 +355,7 @@ export function BillingPage() {
       </div>
 
       {/* Thumb-Friendly Full-Width Action Buttons */}
-      <div className="grid grid-cols-2 gap-2 pt-1">
+      <div className={`grid ${isAdmin ? 'grid-cols-2' : 'grid-cols-1'} gap-2 pt-1`}>
         <button
           onClick={() => openElecModal(b)}
           className="h-10 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 text-xs font-bold flex items-center justify-center gap-1.5"
@@ -362,17 +363,19 @@ export function BillingPage() {
           <Zap className="w-4 h-4" />
           {t('enterMeter')}
         </button>
-        <button
-          onClick={() => openDiscountModal(b)}
-          className="h-10 rounded-xl bg-yellow-100 hover:bg-yellow-200 border border-yellow-400 text-yellow-950 text-xs font-bold flex items-center justify-center gap-1.5"
-        >
-          <Percent className="w-4 h-4" />
-          {b.discount_amount > 0
-            ? lang === 'bn'
-              ? 'ছাড় / বাতিল'
-              : 'Edit / Undo'
-            : t('applyDiscount')}
-        </button>
+        {isAdmin && (
+          <button
+            onClick={() => openDiscountModal(b)}
+            className="h-10 rounded-xl bg-yellow-100 hover:bg-yellow-200 border border-yellow-400 text-yellow-950 text-xs font-bold flex items-center justify-center gap-1.5"
+          >
+            <Percent className="w-4 h-4" />
+            {b.discount_amount > 0
+              ? lang === 'bn'
+                ? 'ছাড় / বাতিল'
+                : 'Edit / Undo'
+              : t('applyDiscount')}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -413,17 +416,23 @@ export function BillingPage() {
         <div className="font-bold">{formatBDT(b.electricity_amount, lang)}</div>
         <div className="text-[11px] text-slate-500">{b.electricity_mode}</div>
       </td>
-      {/* SRS Section 8: Discount visually highlighted in YELLOW (clickable to edit/undo!) */}
+      {/* SRS Section 8: Discount visually highlighted in YELLOW (Admin can click to edit/undo!) */}
       <td className="p-3 text-right">
         {b.discount_amount > 0 ? (
-          <button
-            type="button"
-            onClick={() => openDiscountModal(b)}
-            title={lang === 'bn' ? 'ছাড় এডিট বা বাতিল করুন' : 'Edit or Undo Discount'}
-            className="inline-block bg-yellow-200 hover:bg-yellow-300 border border-yellow-400 text-yellow-950 font-extrabold px-2.5 py-0.5 rounded-lg transition"
-          >
-            -{formatBDT(b.discount_amount, lang)}
-          </button>
+          isAdmin ? (
+            <button
+              type="button"
+              onClick={() => openDiscountModal(b)}
+              title={lang === 'bn' ? 'ছাড় এডিট বা বাতিল করুন' : 'Edit or Undo Discount'}
+              className="inline-block bg-yellow-200 hover:bg-yellow-300 border border-yellow-400 text-yellow-950 font-extrabold px-2.5 py-0.5 rounded-lg transition"
+            >
+              -{formatBDT(b.discount_amount, lang)}
+            </button>
+          ) : (
+            <span className="inline-block bg-yellow-100 border border-yellow-300 text-yellow-950 font-extrabold px-2.5 py-0.5 rounded-lg">
+              -{formatBDT(b.discount_amount, lang)}
+            </span>
+          )
         ) : (
           <span className="text-slate-400">—</span>
         )}
@@ -444,17 +453,19 @@ export function BillingPage() {
             <Zap className="w-3.5 h-3.5" />
             {t('enterMeter')}
           </button>
-          <button
-            onClick={() => openDiscountModal(b)}
-            className="px-2.5 py-1.5 rounded-lg bg-yellow-100 hover:bg-yellow-200 border border-yellow-400 text-yellow-950 text-xs font-bold flex items-center gap-1"
-          >
-            <Percent className="w-3.5 h-3.5" />
-            {b.discount_amount > 0
-              ? lang === 'bn'
-                ? 'ছাড় / বাতিল'
-                : 'Edit / Undo'
-              : t('applyDiscount')}
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => openDiscountModal(b)}
+              className="px-2.5 py-1.5 rounded-lg bg-yellow-100 hover:bg-yellow-200 border border-yellow-400 text-yellow-950 text-xs font-bold flex items-center gap-1"
+            >
+              <Percent className="w-3.5 h-3.5" />
+              {b.discount_amount > 0
+                ? lang === 'bn'
+                  ? 'ছাড় / বাতিল'
+                  : 'Edit / Undo'
+                : t('applyDiscount')}
+            </button>
+          )}
         </div>
       </td>
     </tr>
@@ -464,7 +475,9 @@ export function BillingPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">{t('navBilling')}</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">
+            {isAdmin ? t('navBilling') : lang === 'bn' ? 'বিদ্যুৎ বিল' : 'Electricity Bill'}
+          </h1>
           <p className="text-sm text-slate-600">{formatMonthLabel(month, lang)}</p>
         </div>
 
@@ -498,11 +511,13 @@ export function BillingPage() {
             className="w-full h-11 pl-10 pr-4 rounded-xl border-2 border-slate-200 text-sm"
           />
         </div>
-        <div className="text-xs font-semibold text-slate-600 hidden md:block">
-          {lang === 'bn'
-            ? 'হলুদ রঙ = ছাড় (ক্লিক করে এডিট বা বাতিল করতে পারবেন)'
-            : 'Yellow highlight = Discount (click to edit or undo anytime)'}
-        </div>
+        {isAdmin && (
+          <div className="text-xs font-semibold text-slate-600 hidden md:block">
+            {lang === 'bn'
+              ? 'হলুদ রঙ = ছাড় (ক্লিক করে এডিট বা বাতিল করতে পারবেন)'
+              : 'Yellow highlight = Discount (click to edit or undo anytime)'}
+          </div>
+        )}
       </div>
 
       {/* Mobile Card View (Zero Left-Right Scroll!) */}
@@ -736,8 +751,8 @@ export function BillingPage() {
         </div>
       )}
 
-      {/* Manage Discount Modal: Apply + Edit + Undo/Reverse */}
-      {discountBill && (
+      {/* Manage Discount Modal: Admin-Only Apply + Edit + Undo/Reverse */}
+      {isAdmin && discountBill && (
         <div
           onClick={(e) => {
             if (e.target === e.currentTarget) setDiscountBill(null);

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   assertCanAccessProperty,
+  requireAdmin,
   requireAuth,
   resolveScopedPropertyId,
   toAuditActor,
@@ -225,7 +226,7 @@ router.get('/electricity-history/:tenantId', (req, res) => {
   }
 });
 
-router.post('/discount', (req, res) => {
+router.post('/discount', requireAdmin, (req, res) => {
   try {
     const { monthlyBillId, amount, reason } = req.body as {
       monthlyBillId?: number;
@@ -262,7 +263,7 @@ router.post('/discount', (req, res) => {
   }
 });
 
-router.get('/bills/:billId/discounts', (req, res) => {
+router.get('/bills/:billId/discounts', requireAdmin, (req, res) => {
   try {
     const billId = Number(req.params.billId);
     const bill = req.db.get<{ property_id: number }>(
@@ -286,7 +287,7 @@ router.get('/bills/:billId/discounts', (req, res) => {
   }
 });
 
-router.put('/discount/:id', (req, res) => {
+router.put('/discount/:id', requireAdmin, (req, res) => {
   try {
     const discountId = Number(req.params.id);
     const existing = req.db.get<{ property_id: number }>(
@@ -321,7 +322,7 @@ router.put('/discount/:id', (req, res) => {
   }
 });
 
-router.post('/discount/:id/reverse', (req, res) => {
+router.post('/discount/:id/reverse', requireAdmin, (req, res) => {
   try {
     const discountId = Number(req.params.id);
     const existing = req.db.get<{ property_id: number }>(

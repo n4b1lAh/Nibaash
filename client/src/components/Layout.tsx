@@ -117,7 +117,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   }
                 >
                   <Icon className="w-5 h-5 shrink-0" />
-                  <span>{t(item.labelKey)}</span>
+                  <span>
+                    {item.labelKey === 'navBilling' && user?.role !== 'ADMIN'
+                      ? lang === 'bn'
+                        ? 'বিদ্যুৎ বিল'
+                        : 'Electricity Bill'
+                      : t(item.labelKey)}
+                  </span>
                 </NavLink>
               );
             })}
@@ -305,7 +311,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     }
                   >
                     <Icon className="w-5 h-5" />
-                    <span>{t(item.labelKey)}</span>
+                    <span>
+                      {item.labelKey === 'navBilling' && user?.role !== 'ADMIN'
+                        ? lang === 'bn'
+                          ? 'বিদ্যুৎ বিল'
+                          : 'Electricity Bill'
+                        : t(item.labelKey)}
+                    </span>
                   </NavLink>
                 );
               })}
