@@ -3,8 +3,6 @@ import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Calendar,
-  Check,
-  Copy,
   Edit3,
   FileText,
   IdCard,
@@ -142,7 +140,6 @@ export function TenantsPage() {
   const [showMoveOutModal, setShowMoveOutModal] = useState(false);
   const [showCollectModal, setShowCollectModal] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState<PosReceiptData | null>(null);
-  const [copiedElecHistory, setCopiedElecHistory] = useState(false);
   const [exportingPdf, setExportingPdf] = useState<'RENT' | 'ELEC' | null>(null);
 
   // Edit Tenant Info State
@@ -464,6 +461,7 @@ export function TenantsPage() {
           b.isOverdue ? `${b.status} (OVERDUE)` : b.status,
         ]),
         filename: `nibash_rent_ledger_${ten.unit_number}_${getTodayDhaka()}.pdf`,
+        lang,
       });
     } catch (err) {
       alert(err instanceof Error ? err.message : 'PDF export failed');
@@ -520,39 +518,12 @@ export function TenantsPage() {
           formatBDT(eb.total_bill, lang),
         ]),
         filename: `nibash_electricity_history_${ten.unit_number}_${getTodayDhaka()}.pdf`,
+        lang,
       });
     } catch (err) {
       alert(err instanceof Error ? err.message : 'PDF export failed');
     } finally {
       setExportingPdf(null);
-    }
-  };
-
-  const handleCopyElectricityHistory = async () => {
-    if (!selectedLedger?.electricityBills?.length) return;
-    const ten = selectedLedger.tenant;
-    const header =
-      lang === 'bn'
-        ? `নিবাস (Nibash) — বিদ্যুৎ মিটার ও বিল ইতিহাস\nপ্রপার্টি: ${ten.property_name} | রুম/দোকান: ${ten.unit_number}\nভাড়াটিয়া: ${ten.name}\n`
-        : `Nibash — Electricity Meter & Bill History\nProperty: ${ten.property_name} | Unit: ${ten.unit_number}\nTenant: ${ten.name}\n`;
-    const lines = selectedLedger.electricityBills.map((eb) => {
-      const m = formatMonthLabel(eb.billing_month, lang);
-      if (eb.billing_mode === 'METER') {
-        const prev = eb.previous_reading ?? '—';
-        const curr = eb.current_reading ?? '—';
-        const units = eb.units_consumed ?? 0;
-        const rate = eb.rate_per_unit ?? 0;
-        return `• ${m}: Prev ${prev} → Curr ${curr} (${units} units × ৳${rate}) = ৳${eb.total_bill}`;
-      }
-      return `• ${m} (${eb.billing_mode}): ৳${eb.total_bill}`;
-    });
-    const text = `${header}\n${lines.join('\n')}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedElecHistory(true);
-      setTimeout(() => setCopiedElecHistory(false), 2000);
-    } catch {
-      alert(text);
     }
   };
 
@@ -1397,7 +1368,7 @@ export function TenantsPage() {
                 </div>
               </div>
 
-              {/* Electricity Meter & Bill History (Mobile Cards + Desktop Table + Copy for WhatsApp) */}
+              {/* Electricity Meter & Bill History (Mobile Cards + Desktop Table + PDF Print) */}
               {selectedLedger.electricityBills && selectedLedger.electricityBills.length > 0 && (
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -1407,39 +1378,19 @@ export function TenantsPage() {
                         ? 'বিদ্যুৎ মিটার ও বিল ইতিহাস'
                         : 'Electricity Meter & Bill History'}
                     </h3>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={exportingPdf === 'ELEC'}
-                        onClick={handleDownloadElecHistoryPdf}
-                        className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 font-bold text-xs inline-flex items-center gap-1.5"
-                      >
-                        <FileText className="w-3.5 h-3.5" />
-                        {exportingPdf === 'ELEC'
-                          ? t('loading')
-                          : lang === 'bn'
-                            ? 'পিডিএফ / প্রিন্ট (PDF)'
-                            : 'PDF Print'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleCopyElectricityHistory}
-                        className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 font-bold text-xs inline-flex items-center gap-1.5"
-                      >
-                        {copiedElecHistory ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-700" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
-                        {copiedElecHistory
-                          ? lang === 'bn'
-                            ? 'কপি হয়েছে!'
-                            : 'Copied!'
-                          : lang === 'bn'
-                            ? 'হিসাব কপি করুন (WhatsApp)'
-                            : 'Copy History (Share)'}
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      disabled={exportingPdf === 'ELEC'}
+                      onClick={handleDownloadElecHistoryPdf}
+                      className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 font-bold text-xs inline-flex items-center gap-1.5"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      {exportingPdf === 'ELEC'
+                        ? t('loading')
+                        : lang === 'bn'
+                          ? 'পিডিএফ / প্রিন্ট (PDF)'
+                          : 'PDF Print'}
+                    </button>
                   </div>
 
                   {/* Mobile Cards */}

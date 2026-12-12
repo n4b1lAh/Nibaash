@@ -1,11 +1,11 @@
-import { toJpeg, toPng } from 'html-to-image';
+import { toJpeg } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 
 export async function exportElementAsJpg(element: HTMLElement, filename: string): Promise<void> {
   const dataUrl = await toJpeg(element, {
-    quality: 0.95,
+    quality: 0.92,
     backgroundColor: '#ffffff',
-    pixelRatio: 2,
+    pixelRatio: 1.8,
   });
   const a = document.createElement('a');
   a.href = dataUrl;
@@ -16,16 +16,31 @@ export async function exportElementAsJpg(element: HTMLElement, filename: string)
 }
 
 export async function exportElementAsPdf(element: HTMLElement, filename: string): Promise<void> {
-  // Using high-res rasterized PNG embedded into PDF preserves Bangla (Unicode Bengali script) 100% accurately!
-  const imgData = await toPng(element, {
+  // Compact high-clarity JPEG embedded directly into jsPDF:
+  // 1) Preserves Bangla (Unicode Bengali script) 100% accurately
+  // 2) Keeps 1-page PDF size tiny (~80-200 KB instead of 4+ MB uncompressed PNG)
+  const width = element.scrollWidth || element.offsetWidth || 820;
+  const height = element.scrollHeight || element.offsetHeight || 600;
+
+  const imgData = await toJpeg(element, {
+    quality: 0.9,
     backgroundColor: '#ffffff',
-    pixelRatio: 2,
+    pixelRatio: 1.8,
+    width,
+    height,
+    style: {
+      margin: '0',
+      transform: 'none',
+    },
   });
+
   const pdf = new jsPDF({
-    orientation: element.scrollWidth > 900 ? 'landscape' : 'portrait',
+    orientation: width > 900 ? 'landscape' : 'portrait',
     unit: 'mm',
     format: 'a4',
+    compress: true,
   });
+
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 8;
@@ -35,14 +50,15 @@ export async function exportElementAsPdf(element: HTMLElement, filename: string)
 
   let heightLeft = imgHeight;
   let position = margin;
+  const alias = 'nibash-pdf-sheet';
 
-  pdf.addImage(imgData, 'PNG', margin, position, maxWidth, imgHeight);
+  pdf.addImage(imgData, 'JPEG', margin, position, maxWidth, imgHeight, alias, 'FAST');
   heightLeft -= pageHeight - margin * 2;
 
   while (heightLeft > 0) {
     position = heightLeft - imgHeight + margin;
     pdf.addPage();
-    pdf.addImage(imgData, 'PNG', margin, position, maxWidth, imgHeight);
+    pdf.addImage(imgData, 'JPEG', margin, position, maxWidth, imgHeight, alias, 'FAST');
     heightLeft -= pageHeight - margin * 2;
   }
 
@@ -60,22 +76,35 @@ export async function exportStatementPdf(options: {
   rows: string[][];
   summaryItems?: Array<{ label: string; value: string }>;
   filename: string;
+  lang?: 'en' | 'bn';
 }): Promise<void> {
-  const wrapper = document.createElement('div');
-  wrapper.style.position = 'fixed';
-  wrapper.style.left = '-9999px';
-  wrapper.style.top = '0';
-  wrapper.style.width = '820px';
-  wrapper.style.background = '#ffffff';
-  wrapper.style.padding = '28px';
-  wrapper.style.fontFamily = "'Hind Siliguri', 'Inter', system-ui, sans-serif";
-  wrapper.style.color = '#0f172a';
+  // Host container sits behind the page at (0,0) so browsers always paint it cleanly,
+  // while the inner `sheet` has static positioning (never shifted off-screen inside SVG foreignObject).
+  const host = document.createElement('div');
+  host.style.position = 'fixed';
+  host.style.left = '0';
+  host.style.top = '0';
+  host.style.width = '820px';
+  host.style.zIndex = '-9999';
+  host.style.pointerEvents = 'none';
+  host.style.overflow = 'visible';
+
+  const sheet = document.createElement('div');
+  sheet.style.position = 'static';
+  sheet.style.width = '820px';
+  sheet.style.boxSizing = 'border-box';
+  sheet.style.background = '#ffffff';
+  sheet.style.padding = '28px';
+  sheet.style.fontFamily = "'Hind Siliguri', 'Inter', system-ui, sans-serif";
+  sheet.style.color = '#0f172a';
 
   const escapeHtml = (s: string) =>
     String(s ?? '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
+
+  const isBn = options.lang === 'bn';
 
   const summaryHtml =
     options.summaryItems && options.summaryItems.length > 0
@@ -113,22 +142,22 @@ export async function exportStatementPdf(options: {
     )
     .join('');
 
-  wrapper.innerHTML = `
+  sheet.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0f766e;padding-bottom:12px;margin-bottom:16px;">
       <div>
         <div style="font-size:22px;font-weight:800;color:#0f766e;">নিবাস (Nibash)</div>
         <div style="font-size:15px;font-weight:700;color:#0f172a;margin-top:2px;">${escapeHtml(options.title)}</div>
       </div>
       <div style="text-align:right;font-size:12px;color:#475569;">
-        <div><strong>Date:</strong> ${escapeHtml(options.generatedDate)}</div>
+        <div><strong>${isBn ? 'তারিখ:' : 'Date:'}</strong> ${escapeHtml(options.generatedDate)}</div>
       </div>
     </div>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:13px;">
-      <div><strong>Tenant:</strong> ${escapeHtml(options.tenantName)}</div>
-      <div><strong>Mobile:</strong> ${escapeHtml(options.mobile)}</div>
-      <div><strong>Property:</strong> ${escapeHtml(options.propertyName)}</div>
-      <div><strong>Room / Shop:</strong> ${escapeHtml(options.unitNumber)}</div>
+      <div><strong>${isBn ? 'ভাড়াটিয়া:' : 'Tenant:'}</strong> ${escapeHtml(options.tenantName)}</div>
+      <div><strong>${isBn ? 'মোবাইল:' : 'Mobile:'}</strong> ${escapeHtml(options.mobile)}</div>
+      <div><strong>${isBn ? 'প্রপার্টি:' : 'Property:'}</strong> ${escapeHtml(options.propertyName)}</div>
+      <div><strong>${isBn ? 'রুম / দোকান:' : 'Room / Shop:'}</strong> ${escapeHtml(options.unitNumber)}</div>
     </div>
 
     ${summaryHtml}
@@ -139,14 +168,22 @@ export async function exportStatementPdf(options: {
     </table>
 
     <div style="margin-top:20px;font-size:11px;color:#64748b;text-align:center;">
-      Generated by নিবাস (Nibash) Property Accounting &amp; Management System
+      ${isBn ? 'নিবাস (Nibash) প্রপার্টি হিসাব ও ম্যানেজমেন্ট সিস্টেম' : 'Generated by নিবাস (Nibash) Property Accounting &amp; Management System'}
     </div>
   `;
 
-  document.body.appendChild(wrapper);
+  host.appendChild(sheet);
+  document.body.appendChild(host);
+
   try {
-    await exportElementAsPdf(wrapper, options.filename);
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    );
+    await exportElementAsPdf(sheet, options.filename);
   } finally {
-    wrapper.remove();
+    host.remove();
   }
 }
