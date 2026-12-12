@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
   ClipboardList,
@@ -53,6 +53,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const hidePropertySelector = location.pathname === '/properties';
 
   const visibleNav = NAV_ITEMS.filter((item) => !item.adminOnly || user?.role === 'ADMIN');
 
@@ -200,33 +202,36 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </span>
               </div>
 
-              {/* Property Selector (Admin) OR Locked Property Pill (Cashier) */}
-              {user?.role === 'ADMIN' ? (
-                <div className="flex items-center gap-2 min-w-0">
-                  <Building2 className="w-5 h-5 text-teal-700 hidden sm:block shrink-0" />
-                  <select
-                    value={selectedPropertyId}
-                    onChange={(e) =>
-                      setSelectedPropertyId(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))
-                    }
-                    className="h-11 px-3 rounded-xl border-2 border-teal-200 bg-teal-50/60 text-slate-900 font-semibold text-sm sm:text-base max-w-[200px] sm:max-w-[320px]"
-                  >
-                    <option value="ALL">{t('allProperties')}</option>
-                    {properties.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-teal-50 border border-teal-200 min-w-0">
-                  <Building2 className="w-5 h-5 text-teal-700 shrink-0" />
-                  <span className="font-bold text-teal-950 text-sm sm:text-base truncate max-w-[180px] sm:max-w-[300px]">
-                    {user?.assignedPropertyName}
-                  </span>
-                </div>
-              )}
+              {/* Property Selector (Admin) OR Locked Property Pill (Cashier) — hidden on Properties & Rooms page */}
+              {!hidePropertySelector &&
+                (user?.role === 'ADMIN' ? (
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Building2 className="w-5 h-5 text-teal-700 hidden sm:block shrink-0" />
+                    <select
+                      value={selectedPropertyId}
+                      onChange={(e) =>
+                        setSelectedPropertyId(
+                          e.target.value === 'ALL' ? 'ALL' : Number(e.target.value)
+                        )
+                      }
+                      className="h-11 px-3 rounded-xl border-2 border-teal-200 bg-teal-50/60 text-slate-900 font-semibold text-sm sm:text-base max-w-[200px] sm:max-w-[320px]"
+                    >
+                      <option value="ALL">{t('allProperties')}</option>
+                      {properties.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-teal-50 border border-teal-200 min-w-0">
+                    <Building2 className="w-5 h-5 text-teal-700 shrink-0" />
+                    <span className="font-bold text-teal-950 text-sm sm:text-base truncate max-w-[180px] sm:max-w-[300px]">
+                      {user?.assignedPropertyName}
+                    </span>
+                  </div>
+                ))}
             </div>
 
             {/* Right: User Badge + Language Mode Toggle + Logout Button */}
