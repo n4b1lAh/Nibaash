@@ -91,33 +91,22 @@ const BN_TO_EN_MAP: Record<string, string> = {
 };
 
 /**
- * Strips non-phone characters while typing (allows English/Bangla digits, +, -).
+ * Allows any phone number characters while typing (English/Bangla digits, +, -, spaces).
  */
 export function sanitizeBdPhoneInput(raw: string): string {
-  return raw.replace(/[^0-9০-৯+\-\s]/g, '').slice(0, 16);
+  return raw.replace(/[^0-9০-৯+\-\s()]/g, '').slice(0, 24);
 }
 
 /**
- * Normalizes a Bangladeshi mobile number to 11 digits (01XXXXXXXXX). Returns null if invalid.
+ * Accepts any non-empty phone number. Returns trimmed number or null if empty.
  */
 export function normalizeBdMobile(raw: string): string | null {
-  const cleaned = raw
-    .trim()
-    .replace(/[০-৯]/g, (d) => BN_TO_EN_MAP[d] ?? d)
-    .replace(/[\s\-()]/g, '');
-
-  let num = cleaned;
-  if (num.startsWith('+880')) {
-    num = num.slice(3);
-  } else if (num.startsWith('880') && num.length === 13) {
-    num = num.slice(2);
-  }
-
-  return /^01[3-9]\d{8}$/.test(num) ? num : null;
+  const cleaned = raw.trim();
+  return cleaned.length > 0 ? cleaned : null;
 }
 
 export function getBdMobileError(lang: Lang): string {
   return lang === 'bn'
-    ? 'সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর দিন (013–019 দিয়ে শুরু, যেমন: 01712345678)'
-    : 'Please enter a valid 11-digit Bangladeshi mobile number starting with 013–019 (e.g. 01712345678)';
+    ? 'মোবাইল নম্বর লিখুন'
+    : 'Please enter a mobile number';
 }

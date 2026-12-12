@@ -171,29 +171,15 @@ const BN_TO_EN_DIGITS: Record<string, string> = {
 };
 
 /**
- * Validates and normalizes a Bangladeshi mobile number (11 digits: 013-019 + 8 digits).
- * Accepts Bangla digits, optional +88/88 prefix, and spaces/hyphens, returning clean 11-digit 01XXXXXXXXX.
+ * Accepts any non-empty phone number (supports English & Bangla digits, +, -, spaces).
  */
 export function validateAndNormalizeBdMobile(
   raw: string | undefined | null,
   fieldName = 'Mobile number'
 ): string {
-  const input = String(raw ?? '')
-    .trim()
-    .replace(/[০-৯]/g, (d) => BN_TO_EN_DIGITS[d] ?? d)
-    .replace(/[\s\-()]/g, '');
-
-  let normalized = input;
-  if (normalized.startsWith('+880')) {
-    normalized = normalized.slice(3);
-  } else if (normalized.startsWith('880') && normalized.length === 13) {
-    normalized = normalized.slice(2);
+  const input = String(raw ?? '').trim();
+  if (!input) {
+    throw new Error(`${fieldName} is required.`);
   }
-
-  if (!/^01[3-9]\d{8}$/.test(normalized)) {
-    throw new Error(
-      `Invalid ${fieldName}. Please enter a valid 11-digit Bangladeshi mobile number starting with 013–019 (e.g. 01712345678).`
-    );
-  }
-  return normalized;
+  return input;
 }
