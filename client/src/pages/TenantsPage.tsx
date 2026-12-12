@@ -492,13 +492,21 @@ export function TenantsPage() {
     }
   };
 
+  const meterElectricityBills = (selectedLedger?.electricityBills ?? []).filter(
+    (eb) => eb.billing_mode === 'METER'
+  );
+
   const handleDownloadElecHistoryPdf = async () => {
-    if (!selectedLedger?.electricityBills?.length) return;
+    if (!selectedLedger || meterElectricityBills.length === 0) return;
     setExportingPdf('ELEC');
     try {
       const ten = selectedLedger.tenant;
-      const totalElec = selectedLedger.electricityBills.reduce(
+      const totalElec = meterElectricityBills.reduce(
         (s, e) => s + Number(e.total_bill || 0),
+        0
+      );
+      const totalUnits = meterElectricityBills.reduce(
+        (s, e) => s + Number(e.units_consumed || 0),
         0
       );
       await exportStatementPdf({
@@ -514,7 +522,11 @@ export function TenantsPage() {
         summaryItems: [
           {
             label: lang === 'bn' ? 'মোট রেকর্ড মাস' : 'Total Months',
-            value: String(selectedLedger.electricityBills.length),
+            value: String(meterElectricityBills.length),
+          },
+          {
+            label: lang === 'bn' ? 'মোট ইউনিট' : 'Total Units',
+            value: String(totalUnits),
           },
           {
             label: lang === 'bn' ? 'মোট বিদ্যুৎ বিল' : 'Total Electricity Billed',
@@ -523,16 +535,14 @@ export function TenantsPage() {
         ],
         columns: [
           { label: lang === 'bn' ? 'মাস' : 'Month', align: 'left' },
-          { label: lang === 'bn' ? 'ধরন' : 'Mode', align: 'left' },
           { label: t('prevReading'), align: 'right' },
           { label: t('currReading'), align: 'right' },
           { label: t('unitsConsumed'), align: 'right' },
           { label: t('ratePerUnit'), align: 'right' },
           { label: t('totalElectricity'), align: 'right' },
         ],
-        rows: selectedLedger.electricityBills.map((eb) => [
+        rows: meterElectricityBills.map((eb) => [
           formatMonthLabel(eb.billing_month, lang),
-          eb.billing_mode,
           eb.previous_reading !== null ? String(eb.previous_reading) : '—',
           eb.current_reading !== null ? String(eb.current_reading) : '—',
           eb.units_consumed !== null ? String(eb.units_consumed) : '—',
@@ -1415,8 +1425,8 @@ export function TenantsPage() {
                 </div>
               </div>
 
-              {/* Electricity Meter & Bill History (Mobile Cards + Desktop Table + PDF Print) */}
-              {selectedLedger.electricityBills && selectedLedger.electricityBills.length > 0 && (
+              {/* Electricity Meter & Bill History (Shown ONLY for Meter Reading Based bills!) */}
+              {meterElectricityBills.length > 0 && (
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <h3 className="font-extrabold text-slate-800 flex items-center gap-1.5">
@@ -1442,7 +1452,7 @@ export function TenantsPage() {
 
                   {/* Mobile Cards */}
                   <div className="md:hidden space-y-2">
-                    {selectedLedger.electricityBills.map((eb) => (
+                    {meterElectricityBills.map((eb) => (
                       <div
                         key={eb.id}
                         className="rounded-xl border border-sky-200 bg-sky-50/40 p-3 space-y-2"
@@ -1455,38 +1465,32 @@ export function TenantsPage() {
                             {formatBDT(eb.total_bill, lang)}
                           </span>
                         </div>
-                        {eb.billing_mode === 'METER' ? (
-                          <div className="grid grid-cols-3 gap-1.5 text-xs">
-                            <div className="bg-white rounded-lg p-1.5 border border-sky-100">
-                              <div className="text-[10px] text-slate-500 font-bold">
-                                {lang === 'bn' ? 'আগের → বর্তমান' : 'Prev → Curr'}
-                              </div>
-                              <div className="font-mono font-bold text-slate-900">
-                                {eb.previous_reading ?? '—'} → {eb.current_reading ?? '—'}
-                              </div>
+                        <div className="grid grid-cols-3 gap-1.5 text-xs">
+                          <div className="bg-white rounded-lg p-1.5 border border-sky-100">
+                            <div className="text-[10px] text-slate-500 font-bold">
+                              {lang === 'bn' ? 'আগের → বর্তমান' : 'Prev → Curr'}
                             </div>
-                            <div className="bg-white rounded-lg p-1.5 border border-sky-100">
-                              <div className="text-[10px] text-slate-500 font-bold">
-                                {t('unitsConsumed')}
-                              </div>
-                              <div className="font-extrabold text-slate-900">
-                                {eb.units_consumed ?? 0}
-                              </div>
-                            </div>
-                            <div className="bg-white rounded-lg p-1.5 border border-sky-100">
-                              <div className="text-[10px] text-slate-500 font-bold">
-                                {lang === 'bn' ? 'দর/ইউনিট' : 'Rate/Unit'}
-                              </div>
-                              <div className="font-bold text-slate-900">
-                                {eb.rate_per_unit !== null ? formatBDT(eb.rate_per_unit, lang) : '—'}
-                              </div>
+                            <div className="font-mono font-bold text-slate-900">
+                              {eb.previous_reading ?? '—'} → {eb.current_reading ?? '—'}
                             </div>
                           </div>
-                        ) : (
-                          <div className="text-xs text-slate-600 font-semibold">
-                            {lang === 'bn' ? 'ধরন:' : 'Mode:'} {eb.billing_mode}
+                          <div className="bg-white rounded-lg p-1.5 border border-sky-100">
+                            <div className="text-[10px] text-slate-500 font-bold">
+                              {t('unitsConsumed')}
+                            </div>
+                            <div className="font-extrabold text-slate-900">
+                              {eb.units_consumed ?? 0}
+                            </div>
                           </div>
-                        )}
+                          <div className="bg-white rounded-lg p-1.5 border border-sky-100">
+                            <div className="text-[10px] text-slate-500 font-bold">
+                              {lang === 'bn' ? 'দর/ইউনিট' : 'Rate/Unit'}
+                            </div>
+                            <div className="font-bold text-slate-900">
+                              {eb.rate_per_unit !== null ? formatBDT(eb.rate_per_unit, lang) : '—'}
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -1497,7 +1501,6 @@ export function TenantsPage() {
                       <thead className="bg-sky-50 text-xs uppercase text-sky-900">
                         <tr>
                           <th className="p-2.5">{lang === 'bn' ? 'মাস' : 'Month'}</th>
-                          <th className="p-2.5">{lang === 'bn' ? 'ধরন' : 'Mode'}</th>
                           <th className="p-2.5 text-right">{t('prevReading')}</th>
                           <th className="p-2.5 text-right">{t('currReading')}</th>
                           <th className="p-2.5 text-right">{t('unitsConsumed')}</th>
@@ -1506,13 +1509,10 @@ export function TenantsPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {selectedLedger.electricityBills.map((eb) => (
+                        {meterElectricityBills.map((eb) => (
                           <tr key={eb.id}>
                             <td className="p-2.5 font-bold">
                               {formatMonthLabel(eb.billing_month, lang)}
-                            </td>
-                            <td className="p-2.5 text-xs font-bold text-slate-600">
-                              {eb.billing_mode}
                             </td>
                             <td className="p-2.5 text-right font-mono">
                               {eb.previous_reading !== null ? eb.previous_reading : '—'}
