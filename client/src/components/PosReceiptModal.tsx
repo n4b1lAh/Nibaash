@@ -46,7 +46,12 @@ export function PosReceiptModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 h-[100dvh] bg-black/65 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 h-[100dvh] bg-black/65 flex items-start sm:items-center justify-center p-3 overflow-y-auto"
+    >
       <div className="bg-white rounded-2xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
         {/* Top Controls (Hidden during thermal print) */}
         <div className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">

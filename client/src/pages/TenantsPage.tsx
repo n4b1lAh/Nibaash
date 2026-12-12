@@ -761,7 +761,12 @@ export function TenantsPage() {
 
       {/* Add Tenant Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 h-[100dvh] bg-black/60 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddModal(false);
+          }}
+          className="fixed inset-0 z-50 h-[100dvh] bg-black/60 flex items-start sm:items-center justify-center p-3 overflow-y-auto"
+        >
           <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
             <div className="bg-teal-800 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
               <h2 className="text-lg sm:text-xl font-bold">{t('addTenant')}</h2>
@@ -978,7 +983,12 @@ export function TenantsPage() {
 
       {/* Tenant Full Profile & Due Ledger Modal */}
       {selectedLedger && (
-        <div className="fixed inset-0 z-50 h-[100dvh] bg-black/60 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedLedger(null);
+          }}
+          className="fixed inset-0 z-50 h-[100dvh] bg-black/60 flex items-start sm:items-center justify-center p-3 overflow-y-auto"
+        >
           <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
             <div className="bg-slate-900 text-white px-4 sm:px-5 py-3.5 flex items-center justify-between shrink-0">
               <div className="min-w-0 pr-2">
@@ -1642,7 +1652,12 @@ export function TenantsPage() {
 
       {/* Edit Tenant Profile Info Modal */}
       {showEditInfoModal && selectedLedger && (
-        <div className="fixed inset-0 z-[60] h-[100dvh] bg-black/65 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowEditInfoModal(false);
+          }}
+          className="fixed inset-0 z-[60] h-[100dvh] bg-black/65 flex items-start sm:items-center justify-center p-3 overflow-y-auto"
+        >
           <form
             onSubmit={handleSaveTenantInfo}
             className="bg-white rounded-2xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] overflow-y-auto p-5 space-y-3.5 shadow-2xl"
@@ -1789,7 +1804,12 @@ export function TenantsPage() {
 
       {/* Rent Change Modal */}
       {showRentChangeModal && selectedLedger && (
-        <div className="fixed inset-0 z-[60] bg-black/65 flex items-center justify-center p-4">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowRentChangeModal(false);
+          }}
+          className="fixed inset-0 z-[60] h-[100dvh] bg-black/65 flex items-start sm:items-center justify-center p-3 overflow-y-auto"
+        >
           <form
             onSubmit={handleRentChange}
             className="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl"
@@ -1851,7 +1871,12 @@ export function TenantsPage() {
 
       {/* Move Out Modal (with Optional Deposit Clear / Partial Refund / Partial Add) */}
       {showMoveOutModal && selectedLedger && (
-        <div className="fixed inset-0 z-[60] h-[100dvh] bg-black/65 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowMoveOutModal(false);
+          }}
+          className="fixed inset-0 z-[60] h-[100dvh] bg-black/65 flex items-start sm:items-center justify-center p-3 overflow-y-auto"
+        >
           <form
             onSubmit={handleMoveOut}
             className="bg-white rounded-2xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] overflow-y-auto p-5 space-y-4 shadow-2xl"

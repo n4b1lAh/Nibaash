@@ -367,7 +367,12 @@ export function CashClosingPage() {
 
       {/* Audited Correction Modal */}
       {editRow && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditRow(null);
+          }}
+          className="fixed inset-0 z-50 h-[100dvh] bg-black/60 flex items-start sm:items-center justify-center p-3 overflow-y-auto"
+        >
           <form
             onSubmit={handleCorrectSubmit}
             className="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl"
