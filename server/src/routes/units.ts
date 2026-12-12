@@ -9,6 +9,7 @@ import {
 import { getBangladeshDateTime, roundMoney } from '../db/database.js';
 import { recordAuditLog } from '../services/audit.js';
 import { getTenantSecurityDepositSummary, getUnitVisualStatus } from '../services/accounting.js';
+import { compareByFloorAndUnit } from '../utils/unitSort.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -64,11 +65,12 @@ router.get('/', (req, res) => {
           return false;
         }
         if (search) {
-          const hay = `${u.unit_number} ${u.property_name} ${u.tenant_name ?? ''} ${u.tenant_mobile ?? ''}`.toLowerCase();
+          const hay = `${u.unit_number} ${u.floor ?? ''} ${u.property_name} ${u.tenant_name ?? ''} ${u.tenant_mobile ?? ''}`.toLowerCase();
           if (!hay.includes(search)) return false;
         }
         return true;
-      });
+      })
+      .sort(compareByFloorAndUnit);
 
     res.json({ units: enriched });
   } catch (err) {
@@ -100,8 +102,8 @@ router.post('/', requireAdmin, (req, res) => {
     lastMeterReading?: number;
   };
 
-  if (!propertyId || !unitNumber?.trim() || !unitType) {
-    res.status(400).json({ error: 'Property, unit number, and unit type are required' });
+  if (!propertyId || !unitNumber?.trim() || !unitType || !floor?.trim()) {
+    res.status(400).json({ error: 'Property, unit number, unit type, and floor are required' });
     return;
   }
 
@@ -162,6 +164,11 @@ router.put('/:id', requireAdmin, (req, res) => {
     isActive,
   } = req.body as Record<string, unknown>;
 
+  if (floor !== undefined && !String(floor).trim()) {
+    res.status(400).json({ error: 'Floor number is required' });
+    return;
+  }
+
   const dt = getBangladeshDateTime();
   req.db.run(
     `UPDATE units
@@ -178,7 +185,7 @@ router.put('/:id', requireAdmin, (req, res) => {
      WHERE id = ?`,
     typeof unitNumber === 'string' && unitNumber.trim() ? unitNumber.trim() : existing.unit_number,
     unitType ?? existing.unit_type,
-    floor !== undefined ? String(floor) : existing.floor,
+    floor !== undefined ? String(floor).trim() : existing.floor,
     monthlyRent !== undefined ? roundMoney(Number(monthlyRent)) : existing.monthly_rent,
     electricityMode ?? existing.electricity_mode,
     fixedElectricityAmount !== undefined

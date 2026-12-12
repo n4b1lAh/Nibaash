@@ -436,12 +436,13 @@ export function PropertiesPage() {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-bold mb-1">{lang === 'bn' ? 'তলা' : 'Floor'}</label>
+            <label className="block text-xs font-bold mb-1">{lang === 'bn' ? 'তলা *' : 'Floor *'}</label>
             <input
               type="text"
+              required
               value={floor}
               onChange={(e) => setFloor(e.target.value)}
-              placeholder="2nd"
+              placeholder={lang === 'bn' ? 'যেমন: 1st, 2nd, Ground' : 'e.g. Ground, 1st, 2nd'}
               className="w-full h-10 px-2.5 rounded-lg border border-slate-300 bg-white text-sm"
             />
           </div>
@@ -793,11 +794,13 @@ export function PropertiesPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1">{lang === 'bn' ? 'তলা' : 'Floor'}</label>
+                <label className="block text-xs font-bold mb-1">{lang === 'bn' ? 'তলা *' : 'Floor *'}</label>
                 <input
                   type="text"
+                  required
                   value={editFloor}
                   onChange={(e) => setEditFloor(e.target.value)}
+                  placeholder={lang === 'bn' ? 'যেমন: 1st, 2nd, Ground' : 'e.g. Ground, 1st, 2nd'}
                   className="w-full h-11 px-3 rounded-xl border border-slate-300"
                 />
               </div>

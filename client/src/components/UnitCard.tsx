@@ -78,9 +78,10 @@ export function UnitCard({
           </span>
         </div>
 
-        {/* Property Name on its own full-width line */}
+        {/* Property Name + Floor on its own full-width line */}
         <div className="text-xs font-medium text-slate-600 truncate mb-2">
           {unit.property_name}
+          {unit.floor ? ` • ${unit.floor}` : ''}
         </div>
 
         {/* SRS Rule: Partially paid unit after due date stays BLUE AND shows explicit Overdue Warning */}

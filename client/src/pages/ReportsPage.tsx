@@ -86,6 +86,7 @@ interface DueReminderRow {
   tenant_name: string;
   mobile: string;
   property_name: string;
+  floor?: string;
   unit_number: string;
   outstanding_months_csv: string;
   outstanding_months_count: number;
@@ -432,7 +433,10 @@ export function ReportsPage() {
                               </a>
                             </td>
                             <td className="p-3.5">
-                              <span className="font-extrabold text-slate-900">{r.unit_number}</span>
+                              <span className="font-extrabold text-slate-900">
+                                {r.unit_number}
+                                {r.floor ? ` (${r.floor})` : ''}
+                              </span>
                               <span className="text-xs text-slate-500 block">{r.property_name}</span>
                             </td>
                             <td className="p-3.5 font-mono text-xs">{r.outstanding_months_csv}</td>

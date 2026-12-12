@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import { AppDatabase, getBangladeshDateTime, roundMoney } from '../db/database.js';
+import { compareByFloorAndUnit } from '../utils/unitSort.js';
 
 export type ReportType =
   | 'daily_collection'
@@ -236,6 +237,7 @@ export function getDueReminders(
     tenant_status: string;
     property_id: number;
     property_name: string;
+    floor: string;
     unit_number: string;
     outstanding_months_csv: string;
     outstanding_months_count: number;
@@ -250,6 +252,7 @@ export function getDueReminders(
        t.status AS tenant_status,
        p.id AS property_id,
        p.name AS property_name,
+       u.floor AS floor,
        u.unit_number,
        GROUP_CONCAT(mb.billing_month, ', ') AS outstanding_months_csv,
        COUNT(mb.id) AS outstanding_months_count,
@@ -267,15 +270,17 @@ export function getDueReminders(
   );
 
   const todayMs = new Date(`${dt.date}T00:00:00+06:00`).getTime();
-  return rows.map((r) => {
-    const oldestDueMs = new Date(`${r.oldest_due_date}T00:00:00+06:00`).getTime();
-    const diffDays = Math.max(0, Math.floor((todayMs - oldestDueMs) / (1000 * 60 * 60 * 24)));
-    return {
-      ...r,
-      overdue_days: diffDays,
-      is_overdue: dt.date > r.oldest_due_date,
-    };
-  });
+  return rows
+    .map((r) => {
+      const oldestDueMs = new Date(`${r.oldest_due_date}T00:00:00+06:00`).getTime();
+      const diffDays = Math.max(0, Math.floor((todayMs - oldestDueMs) / (1000 * 60 * 60 * 24)));
+      return {
+        ...r,
+        overdue_days: diffDays,
+        is_overdue: dt.date > r.oldest_due_date,
+      };
+    })
+    .sort(compareByFloorAndUnit);
 }
 
 export function generateReport(
@@ -306,8 +311,8 @@ export function generateReport(
         params.push(filter.propertyId);
       }
       const raw = db.all<Record<string, unknown>>(
-        `SELECT pay.payment_date, pay.payment_time, pay.receipt_number, p.name AS property_name,
-                u.unit_number, t.name AS tenant_name, t.mobile,
+        `SELECT pay.id AS payment_id, pay.property_id, pay.payment_date, pay.payment_time, pay.receipt_number,
+                p.name AS property_name, u.floor AS floor, u.unit_number, t.name AS tenant_name, t.mobile,
                 pay.payment_method, pay.bkash_trx_id, pay.amount_received,
                 pay.excess_to_deposit,
                 ROUND(pay.amount_received - pay.excess_to_deposit, 2) AS rental_applied,
@@ -317,10 +322,14 @@ export function generateReport(
          INNER JOIN units u ON u.id = pay.unit_id
          INNER JOIN tenants t ON t.id = pay.tenant_id
          WHERE pay.status = 'ACTIVE' AND pay.payment_date BETWEEN ? AND ?${propSql}
-         ORDER BY pay.payment_date DESC, pay.id DESC`,
+         ORDER BY pay.payment_date ASC, pay.id ASC`,
         ...params
       );
-      const rows = applySearch(raw);
+      const rows = applySearch(raw).sort((a, b) => {
+        const cmp = compareByFloorAndUnit(a, b);
+        if (cmp !== 0) return cmp;
+        return Number(a.payment_id ?? 0) - Number(b.payment_id ?? 0);
+      });
       const totalReceived = roundMoney(rows.reduce((s, r) => s + Number(r.amount_received), 0));
       const totalCash = roundMoney(
         rows
@@ -339,12 +348,13 @@ export function generateReport(
         generatedAt: dt.iso,
         filters: { ...filter, startDate, endDate },
         columns: [
+          { key: 'property_name', label: 'Property' },
+          { key: 'floor', label: 'Floor' },
+          { key: 'unit_number', label: 'Unit' },
+          { key: 'tenant_name', label: 'Tenant' },
           { key: 'payment_date', label: 'Date' },
           { key: 'payment_time', label: 'Time' },
           { key: 'receipt_number', label: 'Receipt #' },
-          { key: 'property_name', label: 'Property' },
-          { key: 'unit_number', label: 'Unit' },
-          { key: 'tenant_name', label: 'Tenant' },
           { key: 'payment_method', label: 'Method' },
           { key: 'rental_applied', label: 'Rent Applied', isCurrency: true },
           { key: 'excess_to_deposit', label: 'To Deposit', isCurrency: true },
@@ -422,7 +432,7 @@ export function generateReport(
       }
       const monthClause = hasSpecificMonth ? 'mb.billing_month = ?' : 'mb.billing_month <= ?';
       const raw = db.all<Record<string, unknown>>(
-        `SELECT p.name AS property_name, u.unit_number, t.name AS tenant_name, t.mobile,
+        `SELECT mb.property_id, p.name AS property_name, u.floor AS floor, u.unit_number, t.name AS tenant_name, t.mobile,
                 mb.billing_month, mb.base_rent, mb.electricity_amount, mb.discount_amount,
                 mb.total_payable, mb.amount_paid, mb.remaining_amount, mb.status, mb.due_date
          FROM monthly_bills mb
@@ -433,7 +443,11 @@ export function generateReport(
          ORDER BY mb.billing_month ASC, p.name ASC, u.unit_number ASC`,
         ...params
       );
-      const rows = applySearch(raw);
+      const rows = applySearch(raw).sort((a, b) => {
+        const cmp = compareByFloorAndUnit(a, b);
+        if (cmp !== 0) return cmp;
+        return String(a.billing_month ?? '').localeCompare(String(b.billing_month ?? ''));
+      });
       return {
         reportType,
         title: 'Total Outstanding Due Report',
@@ -441,6 +455,7 @@ export function generateReport(
         filters: filter,
         columns: [
           { key: 'property_name', label: 'Property' },
+          { key: 'floor', label: 'Floor' },
           { key: 'unit_number', label: 'Unit' },
           { key: 'tenant_name', label: 'Tenant' },
           { key: 'mobile', label: 'Mobile' },
@@ -468,7 +483,7 @@ export function generateReport(
         params.push(filter.propertyId);
       }
       const raw = db.all<Record<string, unknown>>(
-        `SELECT p.name AS property_name, u.unit_number, t.name AS tenant_name, t.mobile,
+        `SELECT mb.property_id, p.name AS property_name, u.floor AS floor, u.unit_number, t.name AS tenant_name, t.mobile,
                 mb.billing_month, mb.total_payable, mb.amount_paid, mb.remaining_amount, mb.status
          FROM monthly_bills mb
          INNER JOIN properties p ON p.id = mb.property_id
@@ -478,7 +493,11 @@ export function generateReport(
          ORDER BY mb.billing_month ASC, p.name ASC`,
         ...params
       );
-      const rows = applySearch(raw);
+      const rows = applySearch(raw).sort((a, b) => {
+        const cmp = compareByFloorAndUnit(a, b);
+        if (cmp !== 0) return cmp;
+        return String(a.billing_month ?? '').localeCompare(String(b.billing_month ?? ''));
+      });
       return {
         reportType,
         title: 'Previous Month Due Report',
@@ -486,6 +505,7 @@ export function generateReport(
         filters: filter,
         columns: [
           { key: 'property_name', label: 'Property' },
+          { key: 'floor', label: 'Floor' },
           { key: 'unit_number', label: 'Unit' },
           { key: 'tenant_name', label: 'Tenant' },
           { key: 'mobile', label: 'Mobile' },
@@ -563,8 +583,8 @@ export function generateReport(
         params.push(filter.propertyId);
       }
       const raw = db.all<Record<string, unknown>>(
-        `SELECT pay.payment_date, pay.payment_time, pay.receipt_number, p.name AS property_name,
-                u.unit_number, t.name AS tenant_name, t.mobile,
+        `SELECT pay.id AS payment_id, pay.property_id, pay.payment_date, pay.payment_time, pay.receipt_number,
+                p.name AS property_name, u.floor AS floor, u.unit_number, t.name AS tenant_name, t.mobile,
                 pay.bkash_number, pay.bkash_trx_id, pay.amount_received,
                 pay.entered_by_name, pay.entered_by_role
          FROM payments pay
@@ -572,10 +592,14 @@ export function generateReport(
          INNER JOIN units u ON u.id = pay.unit_id
          INNER JOIN tenants t ON t.id = pay.tenant_id
          WHERE pay.status = 'ACTIVE' AND pay.payment_method = ? AND pay.payment_date BETWEEN ? AND ?${propSql}
-         ORDER BY pay.payment_date DESC, pay.id DESC`,
+         ORDER BY pay.payment_date ASC, pay.id ASC`,
         ...params
       );
-      const rows = applySearch(raw);
+      const rows = applySearch(raw).sort((a, b) => {
+        const cmp = compareByFloorAndUnit(a, b);
+        if (cmp !== 0) return cmp;
+        return Number(a.payment_id ?? 0) - Number(b.payment_id ?? 0);
+      });
       return {
         reportType,
         title: method === 'CASH' ? 'Cash Collection Report' : 'bKash Collection Report',
@@ -621,7 +645,7 @@ export function generateReport(
         params.push(filter.propertyId);
       }
       const raw = db.all<Record<string, unknown>>(
-        `SELECT p.name AS property_name, u.unit_number, t.name AS tenant_name, t.mobile, t.status AS tenant_status,
+        `SELECT t.property_id, p.name AS property_name, u.floor AS floor, u.unit_number, t.name AS tenant_name, t.mobile, t.status AS tenant_status,
                 ROUND(COALESCE(SUM(CASE WHEN sd.transaction_type = 'OPENING' THEN sd.amount ELSE 0 END), 0), 2) AS opening_deposit,
                 ROUND(COALESCE(SUM(CASE WHEN sd.transaction_type = 'ADDITIONAL' THEN sd.amount ELSE 0 END), 0), 2) AS additional_deposit,
                 ROUND(COALESCE(SUM(CASE WHEN sd.transaction_type = 'OVERPAYMENT_TRANSFER' THEN sd.amount ELSE 0 END), 0), 2) AS overpayment_transfer,
@@ -640,7 +664,7 @@ export function generateReport(
          ORDER BY p.name ASC, u.unit_number ASC`,
         ...params
       );
-      const rows = applySearch(raw);
+      const rows = applySearch(raw).sort(compareByFloorAndUnit);
       return {
         reportType,
         title: 'Security Deposit Report (Separate Ledger)',
@@ -716,8 +740,8 @@ export function generateReport(
         params.push(filter.propertyId);
       }
       const raw = db.all<Record<string, unknown>>(
-        `SELECT substr(d.applied_at, 1, 10) AS discount_date,
-                p.name AS property_name, u.unit_number, t.name AS tenant_name,
+        `SELECT d.property_id, substr(d.applied_at, 1, 10) AS discount_date,
+                p.name AS property_name, u.floor AS floor, u.unit_number, t.name AS tenant_name,
                 d.billing_month, mb.base_rent AS original_rent,
                 mb.electricity_amount, d.amount AS discount_amount,
                 mb.total_payable AS net_payable, d.reason, d.applied_by_name, d.applied_by_role
@@ -730,7 +754,7 @@ export function generateReport(
          ORDER BY d.id DESC`,
         ...params
       );
-      const rows = applySearch(raw);
+      const rows = applySearch(raw).sort(compareByFloorAndUnit);
       return {
         reportType,
         title: 'Discount Report (Original Rent vs Discount)',
@@ -827,6 +851,7 @@ export function generateReport(
         filters: filter,
         columns: [
           { key: 'property_name', label: 'Property' },
+          { key: 'floor', label: 'Floor' },
           { key: 'unit_number', label: 'Unit' },
           { key: 'tenant_name', label: 'Tenant' },
           { key: 'mobile', label: 'Mobile' },
@@ -852,8 +877,8 @@ export function generateReport(
         params.push(filter.propertyId);
       }
       const raw = db.all<Record<string, unknown>>(
-        `SELECT pay.receipt_number, pay.transaction_number, pay.payment_date, pay.payment_time,
-                p.name AS property_name, u.unit_number, t.name AS tenant_name, t.mobile,
+        `SELECT pay.id AS payment_id, pay.property_id, pay.receipt_number, pay.transaction_number, pay.payment_date, pay.payment_time,
+                p.name AS property_name, u.floor AS floor, u.unit_number, t.name AS tenant_name, t.mobile,
                 pay.payment_method, pay.amount_received, pay.status,
                 pay.entered_by_name, pay.entered_by_role,
                 (SELECT COUNT(*) FROM receipt_print_logs rpl WHERE rpl.payment_id = pay.id) AS print_count
@@ -862,10 +887,14 @@ export function generateReport(
          INNER JOIN units u ON u.id = pay.unit_id
          INNER JOIN tenants t ON t.id = pay.tenant_id
          WHERE pay.payment_date BETWEEN ? AND ?${propSql}
-         ORDER BY pay.id DESC`,
+         ORDER BY pay.id ASC`,
         ...params
       );
-      const rows = applySearch(raw);
+      const rows = applySearch(raw).sort((a, b) => {
+        const cmp = compareByFloorAndUnit(a, b);
+        if (cmp !== 0) return cmp;
+        return Number(a.payment_id ?? 0) - Number(b.payment_id ?? 0);
+      });
       return {
         reportType,
         title: 'Payment and Receipt History',
