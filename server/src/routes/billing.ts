@@ -53,6 +53,7 @@ router.get('/bills', (req, res) => {
     const bills = req.db.all<Record<string, unknown>>(
       `SELECT mb.*, p.name AS property_name, u.unit_number, u.unit_type, u.last_meter_reading,
               t.name AS tenant_name, t.mobile AS tenant_mobile, t.status AS tenant_status,
+              t.move_out_date AS tenant_move_out_date,
               eb.previous_reading, eb.current_reading, eb.units_consumed, eb.rate_per_unit
        FROM monthly_bills mb
        INNER JOIN properties p ON p.id = mb.property_id
@@ -60,7 +61,7 @@ router.get('/bills', (req, res) => {
        INNER JOIN tenants t ON t.id = mb.tenant_id
        LEFT JOIN electricity_bills eb ON eb.monthly_bill_id = mb.id
        ${where}
-       ORDER BY mb.billing_month DESC, p.id ASC, u.unit_number ASC`,
+       ORDER BY CASE WHEN t.status = 'ACTIVE' THEN 0 ELSE 1 END ASC, mb.billing_month DESC, p.id ASC, u.unit_number ASC`,
       ...params
     );
 
