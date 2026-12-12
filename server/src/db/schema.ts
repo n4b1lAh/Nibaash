@@ -159,7 +159,7 @@ export function initializeSchema(database: AppDatabase): void {
       unit_id INTEGER NOT NULL REFERENCES units(id),
       tenant_id INTEGER NOT NULL REFERENCES tenants(id),
       amount_received REAL NOT NULL CHECK (amount_received > 0),
-      payment_method TEXT NOT NULL CHECK (payment_method IN ('CASH', 'BKASH')),
+      payment_method TEXT NOT NULL,
       bkash_trx_id TEXT DEFAULT '',
       bkash_number TEXT DEFAULT '',
       payment_date TEXT NOT NULL,
@@ -208,7 +208,7 @@ export function initializeSchema(database: AppDatabase): void {
       tenant_id INTEGER NOT NULL REFERENCES tenants(id),
       transaction_type TEXT NOT NULL CHECK (transaction_type IN ('OPENING', 'ADDITIONAL', 'OVERPAYMENT_TRANSFER', 'REFUND', 'REVERSAL')),
       amount REAL NOT NULL CHECK (amount > 0),
-      payment_method TEXT NOT NULL DEFAULT 'CASH' CHECK (payment_method IN ('CASH', 'BKASH', 'SYSTEM')),
+      payment_method TEXT NOT NULL DEFAULT 'CASH',
       bkash_trx_id TEXT DEFAULT '',
       bkash_number TEXT DEFAULT '',
       reference_payment_id INTEGER REFERENCES payments(id),
@@ -218,6 +218,13 @@ export function initializeSchema(database: AppDatabase): void {
       entered_by INTEGER NOT NULL REFERENCES users(id),
       entered_by_name TEXT NOT NULL,
       entered_by_role TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS payment_methods (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      is_default INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
     );
 
@@ -360,6 +367,94 @@ export function initializeSchema(database: AppDatabase): void {
         DROP TABLE expenses;
         ALTER TABLE expenses_new RENAME TO expenses;
         CREATE INDEX IF NOT EXISTS idx_expenses_property_date ON expenses(property_id, expense_date);
+      `);
+    });
+    database.exec('PRAGMA foreign_keys = ON;');
+  }
+
+  // Seed default payment methods if missing
+  const defaultMethods = ['CASH', 'BKASH'];
+  for (const pm of defaultMethods) {
+    database.run(
+      `INSERT OR IGNORE INTO payment_methods (name, is_default, created_at) VALUES (?, 1, ?)`,
+      pm,
+      nowIso
+    );
+  }
+
+  // Safe migration: remove hardcoded payment_method CHECK constraint on payments table
+  const payTableMeta = database.get<{ sql: string }>(
+    `SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'payments'`
+  );
+  if (payTableMeta?.sql && payTableMeta.sql.includes('CHECK (payment_method IN')) {
+    database.exec('PRAGMA foreign_keys = OFF;');
+    database.transaction(() => {
+      database.exec(`
+        CREATE TABLE payments_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          receipt_number TEXT NOT NULL UNIQUE,
+          transaction_number TEXT NOT NULL UNIQUE,
+          property_id INTEGER NOT NULL REFERENCES properties(id),
+          unit_id INTEGER NOT NULL REFERENCES units(id),
+          tenant_id INTEGER NOT NULL REFERENCES tenants(id),
+          amount_received REAL NOT NULL CHECK (amount_received > 0),
+          payment_method TEXT NOT NULL,
+          bkash_trx_id TEXT DEFAULT '',
+          bkash_number TEXT DEFAULT '',
+          payment_date TEXT NOT NULL,
+          payment_time TEXT NOT NULL,
+          payment_timestamp TEXT NOT NULL,
+          entered_by INTEGER NOT NULL REFERENCES users(id),
+          entered_by_name TEXT NOT NULL,
+          entered_by_role TEXT NOT NULL CHECK (entered_by_role IN ('ADMIN', 'CASHIER')),
+          remarks TEXT DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'REVERSED', 'ADJUSTED')),
+          adjusted_from_payment_id INTEGER REFERENCES payments(id),
+          adjustment_reason TEXT DEFAULT '',
+          excess_to_deposit REAL NOT NULL DEFAULT 0 CHECK (excess_to_deposit >= 0),
+          created_at TEXT NOT NULL
+        );
+        INSERT INTO payments_new SELECT * FROM payments;
+        DROP TABLE payments;
+        ALTER TABLE payments_new RENAME TO payments;
+        CREATE INDEX IF NOT EXISTS idx_payments_property_date ON payments(property_id, payment_date);
+        CREATE INDEX IF NOT EXISTS idx_payments_tenant ON payments(tenant_id);
+      `);
+    });
+    database.exec('PRAGMA foreign_keys = ON;');
+  }
+
+  // Safe migration: remove hardcoded payment_method CHECK constraint on security_deposit_transactions table
+  const depTableMeta = database.get<{ sql: string }>(
+    `SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'security_deposit_transactions'`
+  );
+  if (depTableMeta?.sql && depTableMeta.sql.includes('CHECK (payment_method IN')) {
+    database.exec('PRAGMA foreign_keys = OFF;');
+    database.transaction(() => {
+      database.exec(`
+        CREATE TABLE security_deposit_transactions_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          property_id INTEGER NOT NULL REFERENCES properties(id),
+          unit_id INTEGER NOT NULL REFERENCES units(id),
+          tenant_id INTEGER NOT NULL REFERENCES tenants(id),
+          transaction_type TEXT NOT NULL CHECK (transaction_type IN ('OPENING', 'ADDITIONAL', 'OVERPAYMENT_TRANSFER', 'REFUND', 'REVERSAL')),
+          amount REAL NOT NULL CHECK (amount > 0),
+          payment_method TEXT NOT NULL DEFAULT 'CASH',
+          bkash_trx_id TEXT DEFAULT '',
+          bkash_number TEXT DEFAULT '',
+          reference_payment_id INTEGER REFERENCES payments(id),
+          transaction_date TEXT NOT NULL,
+          transaction_time TEXT NOT NULL,
+          notes TEXT DEFAULT '',
+          entered_by INTEGER NOT NULL REFERENCES users(id),
+          entered_by_name TEXT NOT NULL,
+          entered_by_role TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+        INSERT INTO security_deposit_transactions_new SELECT * FROM security_deposit_transactions;
+        DROP TABLE security_deposit_transactions;
+        ALTER TABLE security_deposit_transactions_new RENAME TO security_deposit_transactions;
+        CREATE INDEX IF NOT EXISTS idx_deposits_tenant ON security_deposit_transactions(tenant_id);
       `);
     });
     database.exec('PRAGMA foreign_keys = ON;');

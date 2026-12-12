@@ -1,6 +1,6 @@
 export type UserRole = 'ADMIN' | 'CASHIER';
 export type ElectricityMode = 'INCLUDED' | 'FIXED' | 'METER' | 'NONE';
-export type PaymentMethod = 'CASH' | 'BKASH';
+export type PaymentMethod = string;
 export type VisualStatus = 'GREEN' | 'BLUE' | 'RED' | 'GREY';
 
 export interface AuthUser {

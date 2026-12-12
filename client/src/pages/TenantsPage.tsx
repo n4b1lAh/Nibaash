@@ -36,6 +36,11 @@ import { PosReceiptModal } from '../components/PosReceiptModal';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { DateInput } from '../components/DateInput';
 import { exportStatementPdf } from '../utils/export';
+import {
+  formatPaymentMethodLabel,
+  getPaymentMethodBadgeClass,
+  PaymentMethodPicker,
+} from '../components/PaymentMethodPicker';
 
 interface TenantListItem {
   id: number;
@@ -166,6 +171,9 @@ export function TenantsPage() {
   const [formFixedElec, setFormFixedElec] = useState('0');
   const [formMeterRate, setFormMeterRate] = useState('10');
   const [formDeposit, setFormDeposit] = useState('');
+  const [formDepositMethod, setFormDepositMethod] = useState<string>('CASH');
+  const [formDepositRefNum, setFormDepositRefNum] = useState('');
+  const [formDepositRefTrx, setFormDepositRefTrx] = useState('');
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -179,7 +187,7 @@ export function TenantsPage() {
   const [moveOutNotes, setMoveOutNotes] = useState('');
   const [moveOutDepositAction, setMoveOutDepositAction] = useState<'NONE' | 'REFUND' | 'ADD'>('NONE');
   const [moveOutDepositAmount, setMoveOutDepositAmount] = useState('');
-  const [moveOutDepositMethod, setMoveOutDepositMethod] = useState<'CASH' | 'BKASH'>('CASH');
+  const [moveOutDepositMethod, setMoveOutDepositMethod] = useState<string>('CASH');
   const [moveOutBkashNum, setMoveOutBkashNum] = useState('');
   const [moveOutBkashTrx, setMoveOutBkashTrx] = useState('');
 
@@ -278,6 +286,15 @@ export function TenantsPage() {
           fixedElectricityAmount: Number(formFixedElec || 0),
           meterRatePerUnit: Number(formMeterRate || 0),
           openingSecurityDeposit: formDeposit ? Number(formDeposit) : 0,
+          depositPaymentMethod: formDeposit && Number(formDeposit) > 0 ? formDepositMethod : undefined,
+          depositBkashNumber:
+            formDeposit && Number(formDeposit) > 0 && formDepositMethod !== 'CASH'
+              ? formDepositRefNum.trim() || undefined
+              : undefined,
+          depositBkashTrxId:
+            formDeposit && Number(formDeposit) > 0 && formDepositMethod !== 'CASH'
+              ? formDepositRefTrx.trim() || undefined
+              : undefined,
         }),
       });
       setShowAddModal(false);
@@ -287,6 +304,9 @@ export function TenantsPage() {
       setFormNid('');
       setFormAddress('');
       setFormDeposit('');
+      setFormDepositMethod('CASH');
+      setFormDepositRefNum('');
+      setFormDepositRefTrx('');
       setFormUnitId('');
       await loadTenants();
     } catch (err) {
@@ -373,6 +393,8 @@ export function TenantsPage() {
         return;
       }
       validBkashNum = normalized;
+    } else if (moveOutDepositAction !== 'NONE' && moveOutDepositMethod !== 'CASH') {
+      validBkashNum = moveOutBkashNum.trim() || undefined;
     }
     try {
       await apiRequest(`/tenants/${selectedLedger.tenant.id}/move-out`, {
@@ -387,8 +409,8 @@ export function TenantsPage() {
             moveOutDepositAction !== 'NONE' ? moveOutDepositMethod : undefined,
           depositBkashNumber: validBkashNum,
           depositBkashTrxId:
-            moveOutDepositAction !== 'NONE' && moveOutDepositMethod === 'BKASH'
-              ? moveOutBkashTrx.trim()
+            moveOutDepositAction !== 'NONE' && moveOutDepositMethod !== 'CASH'
+              ? moveOutBkashTrx.trim() || undefined
               : undefined,
         }),
       });
@@ -919,6 +941,21 @@ export function TenantsPage() {
                     className="w-full h-11 px-3 rounded-xl border border-slate-300"
                   />
                 </div>
+                {Number(formDeposit) > 0 && (
+                  <div className="sm:col-span-2 p-3 rounded-xl bg-indigo-50/70 border border-indigo-200">
+                    <PaymentMethodPicker
+                      value={formDepositMethod}
+                      onChange={setFormDepositMethod}
+                      refNumber={formDepositRefNum}
+                      onRefNumberChange={setFormDepositRefNum}
+                      refTrxId={formDepositRefTrx}
+                      onRefTrxIdChange={setFormDepositRefTrx}
+                      requireBkashFields={true}
+                      label={lang === 'bn' ? 'ডিপোজিট প্রদানের মাধ্যম' : 'Deposit Payment Method'}
+                      compact
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     {t('fatherHusbandName')}
@@ -1552,13 +1589,9 @@ export function TenantsPage() {
                                 {formatBDT(p.amount_received, lang)}
                               </div>
                               <span
-                                className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                                  p.payment_method === 'BKASH'
-                                    ? 'bg-pink-100 text-pink-800'
-                                    : 'bg-emerald-100 text-emerald-800'
-                                }`}
+                                className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${getPaymentMethodBadgeClass(p.payment_method)}`}
                               >
-                                {p.payment_method}
+                                {formatPaymentMethodLabel(p.payment_method, lang)}
                               </span>
                             </div>
                           </div>
@@ -1600,7 +1633,13 @@ export function TenantsPage() {
                           <td className="p-2.5">
                             {formatDateStr(p.payment_date, lang)} {p.payment_time}
                           </td>
-                          <td className="p-2.5 font-bold">{p.payment_method}</td>
+                          <td className="p-2.5">
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded-full text-xs font-extrabold ${getPaymentMethodBadgeClass(p.payment_method)}`}
+                            >
+                              {formatPaymentMethodLabel(p.payment_method, lang)}
+                            </span>
+                          </td>
                           <td className="p-2.5 text-right font-extrabold">
                             {formatBDT(p.amount_received, lang)}
                           </td>
@@ -2013,7 +2052,7 @@ export function TenantsPage() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-2.5">
                     <div>
                       <label className="block text-xs font-bold mb-1">
                         {moveOutDepositAction === 'REFUND'
@@ -2038,42 +2077,17 @@ export function TenantsPage() {
                         className="w-full h-11 px-3 rounded-xl border-2 border-indigo-300 bg-white font-extrabold"
                       />
                     </div>
-                    <div>
-                      <label className="block text-xs font-bold mb-1">{t('paymentMethod')}</label>
-                      <select
-                        value={moveOutDepositMethod}
-                        onChange={(e) =>
-                          setMoveOutDepositMethod(e.target.value as 'CASH' | 'BKASH')
-                        }
-                        className="w-full h-11 px-3 rounded-xl border border-indigo-300 bg-white font-bold"
-                      >
-                        <option value="CASH">{t('cash')}</option>
-                        <option value="BKASH">{t('bkash')}</option>
-                      </select>
-                    </div>
+                    <PaymentMethodPicker
+                      value={moveOutDepositMethod}
+                      onChange={setMoveOutDepositMethod}
+                      refNumber={moveOutBkashNum}
+                      onRefNumberChange={setMoveOutBkashNum}
+                      refTrxId={moveOutBkashTrx}
+                      onRefTrxIdChange={setMoveOutBkashTrx}
+                      requireBkashFields={moveOutDepositAction === 'ADD'}
+                      compact
+                    />
                   </div>
-
-                  {moveOutDepositMethod === 'BKASH' && (
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="tel"
-                        inputMode="tel"
-                        required
-                        placeholder="01712345678"
-                        value={moveOutBkashNum}
-                        onChange={(e) => setMoveOutBkashNum(sanitizeBdPhoneInput(e.target.value))}
-                        className="h-10 px-3 rounded-lg border border-pink-300 bg-white text-xs"
-                      />
-                      <input
-                        type="text"
-                        required
-                        placeholder={t('bkashTrxId')}
-                        value={moveOutBkashTrx}
-                        onChange={(e) => setMoveOutBkashTrx(e.target.value)}
-                        className="h-10 px-3 rounded-lg border border-pink-300 bg-white text-xs"
-                      />
-                    </div>
-                  )}
 
                   {moveOutDepositAction === 'REFUND' && moveOutDepositAmount && (
                     <div className="text-xs font-bold text-indigo-900">

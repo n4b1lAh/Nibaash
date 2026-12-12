@@ -2,7 +2,22 @@ import { AppDatabase, getBangladeshDateTime, roundMoney, validateAndNormalizeBdM
 import { AuditActor, recordAuditLog } from './audit.js';
 
 export type ElectricityMode = 'INCLUDED' | 'FIXED' | 'METER' | 'NONE';
-export type PaymentMethod = 'CASH' | 'BKASH';
+export type PaymentMethod = string;
+
+export function normalizePaymentMethod(db: AppDatabase, raw?: string): string {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return 'CASH';
+  const upper = trimmed.toUpperCase();
+  if (upper === 'CASH') return 'CASH';
+  if (upper === 'BKASH' || upper === 'B-KASH') return 'BKASH';
+  const clean = trimmed.slice(0, 60);
+  db.run(
+    `INSERT OR IGNORE INTO payment_methods (name, is_default, created_at) VALUES (?, 0, ?)`,
+    clean,
+    new Date().toISOString()
+  );
+  return clean;
+}
 
 export interface TenantRow {
   id: number;
@@ -901,12 +916,18 @@ export function collectPayment(
       throw new Error('Amount received must be greater than zero');
     }
 
+    const method = normalizePaymentMethod(db, input.paymentMethod);
     let normalizedBkashNum = '';
-    if (input.paymentMethod === 'BKASH') {
+    let refTrxId = '';
+    if (method === 'BKASH') {
       if (!input.bkashTrxId?.trim() || !input.bkashNumber?.trim()) {
         throw new Error('bKash Transaction ID and bKash Number are required for bKash payments');
       }
       normalizedBkashNum = validateAndNormalizeBdMobile(input.bkashNumber, 'bKash number');
+      refTrxId = input.bkashTrxId.trim();
+    } else if (method !== 'CASH') {
+      normalizedBkashNum = (input.bkashNumber ?? '').trim();
+      refTrxId = (input.bkashTrxId ?? '').trim();
     }
 
     // Ensure current month bill exists if tenant is active
@@ -935,9 +956,9 @@ export function collectPayment(
       tenant.unit_id,
       tenant.id,
       amount,
-      input.paymentMethod,
-      input.paymentMethod === 'BKASH' ? input.bkashTrxId!.trim() : '',
-      input.paymentMethod === 'BKASH' ? normalizedBkashNum : '',
+      method,
+      refTrxId,
+      normalizedBkashNum,
       dt.date,
       dt.time,
       dt.iso,
@@ -1365,7 +1386,7 @@ export function addSecurityDeposit(
     tenantId: number;
     amount: number;
     transactionType: 'OPENING' | 'ADDITIONAL';
-    paymentMethod?: 'CASH' | 'BKASH';
+    paymentMethod?: PaymentMethod;
     bkashTrxId?: string;
     bkashNumber?: string;
     notes?: string;
@@ -1380,13 +1401,18 @@ export function addSecurityDeposit(
     const amount = roundMoney(input.amount);
     if (amount <= 0) throw new Error('Deposit amount must be greater than zero');
 
-    const method = input.paymentMethod ?? 'CASH';
+    const method = normalizePaymentMethod(db, input.paymentMethod);
     let normalizedBkashNum = '';
+    let refTrxId = '';
     if (method === 'BKASH') {
       if (!input.bkashTrxId?.trim() || !input.bkashNumber?.trim()) {
         throw new Error('bKash Transaction ID and Number are required');
       }
       normalizedBkashNum = validateAndNormalizeBdMobile(input.bkashNumber, 'bKash number');
+      refTrxId = input.bkashTrxId.trim();
+    } else if (method !== 'CASH') {
+      normalizedBkashNum = (input.bkashNumber ?? '').trim();
+      refTrxId = (input.bkashTrxId ?? '').trim();
     }
 
     const res = db.run(
@@ -1402,8 +1428,8 @@ export function addSecurityDeposit(
       input.transactionType,
       amount,
       method,
-      method === 'BKASH' ? input.bkashTrxId!.trim() : '',
-      method === 'BKASH' ? normalizedBkashNum : '',
+      refTrxId,
+      normalizedBkashNum,
       dt.date,
       dt.time,
       input.notes ?? '',
@@ -1436,7 +1462,7 @@ export function refundSecurityDeposit(
   input: {
     tenantId: number;
     amount: number;
-    paymentMethod?: 'CASH' | 'BKASH';
+    paymentMethod?: PaymentMethod;
     bkashTrxId?: string;
     bkashNumber?: string;
     notes?: string;
@@ -1463,10 +1489,17 @@ export function refundSecurityDeposit(
       );
     }
 
-    const method = input.paymentMethod ?? 'CASH';
+    const method = normalizePaymentMethod(db, input.paymentMethod);
     let normalizedRefundBkash = '';
-    if (method === 'BKASH' && input.bkashNumber?.trim()) {
-      normalizedRefundBkash = validateAndNormalizeBdMobile(input.bkashNumber, 'bKash number');
+    let refundTrx = '';
+    if (method === 'BKASH') {
+      if (input.bkashNumber?.trim()) {
+        normalizedRefundBkash = validateAndNormalizeBdMobile(input.bkashNumber, 'bKash number');
+      }
+      refundTrx = (input.bkashTrxId ?? '').trim();
+    } else if (method !== 'CASH') {
+      normalizedRefundBkash = (input.bkashNumber ?? '').trim();
+      refundTrx = (input.bkashTrxId ?? '').trim();
     }
     const res = db.run(
       `INSERT INTO security_deposit_transactions (
@@ -1480,8 +1513,8 @@ export function refundSecurityDeposit(
       tenant.id,
       amount,
       method,
-      method === 'BKASH' ? (input.bkashTrxId ?? '').trim() : '',
-      method === 'BKASH' ? normalizedRefundBkash : '',
+      refundTrx,
+      normalizedRefundBkash,
       dt.date,
       dt.time,
       input.notes ?? 'Manual deposit refund by Admin',

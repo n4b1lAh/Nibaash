@@ -9,10 +9,16 @@ import {
   formatDateStr,
   getBdMobileError,
   normalizeBdMobile,
-  sanitizeBdPhoneInput,
 } from '../utils/format';
 import { PosReceiptModal } from '../components/PosReceiptModal';
 import { LoadingIndicator } from '../components/LoadingIndicator';
+import {
+  fetchPaymentMethods,
+  formatPaymentMethodLabel,
+  getPaymentMethodBadgeClass,
+  PaymentMethodPicker,
+  SavedPaymentMethod,
+} from '../components/PaymentMethodPicker';
 
 interface PaymentRow {
   id: number;
@@ -49,8 +55,9 @@ export function PaymentsPage() {
   const { lang, t } = useLanguage();
 
   const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [savedMethods, setSavedMethods] = useState<SavedPaymentMethod[]>([]);
   const [search, setSearch] = useState('');
-  const [method, setMethod] = useState<'ALL' | 'CASH' | 'BKASH'>('ALL');
+  const [method, setMethod] = useState<string>('ALL');
   const [loading, setLoading] = useState(true);
   const [activeReceipt, setActiveReceipt] = useState<PosReceiptData | null>(null);
 
@@ -82,6 +89,10 @@ export function PaymentsPage() {
     loadPayments();
   }, [loadPayments]);
 
+  useEffect(() => {
+    fetchPaymentMethods(true).then(setSavedMethods);
+  }, [payments.length]);
+
   const openReceipt = async (paymentId: number) => {
     try {
       const res = await apiRequest<{ receipt: PosReceiptData }>(`/payments/${paymentId}/receipt`);
@@ -112,6 +123,8 @@ export function PaymentsPage() {
         return;
       }
       validBkashNum = normalized;
+    } else if (corrMode === 'ADJUST' && corrMethod !== 'CASH') {
+      validBkashNum = corrBkashNum.trim() || undefined;
     }
     setSubmitting(true);
     try {
@@ -148,18 +161,31 @@ export function PaymentsPage() {
 
       {/* Filters */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200 flex flex-col sm:flex-row gap-3 justify-between shadow-2xs">
-        <div className="flex gap-2">
-          {(['ALL', 'CASH', 'BKASH'] as const).map((m) => (
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setMethod('ALL')}
+            className={`px-4 py-2 rounded-xl font-bold text-sm transition ${
+              method === 'ALL'
+                ? 'bg-teal-700 text-white shadow-2xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            {t('filterAll')}
+          </button>
+          {(savedMethods.length > 0
+            ? savedMethods.map((m) => m.name)
+            : ['CASH', 'BKASH']
+          ).map((m) => (
             <button
               key={m}
               onClick={() => setMethod(m)}
               className={`px-4 py-2 rounded-xl font-bold text-sm transition ${
-                method === m
+                method.toUpperCase() === m.toUpperCase()
                   ? 'bg-teal-700 text-white shadow-2xs'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }`}
             >
-              {m === 'ALL' ? t('filterAll') : m === 'CASH' ? t('cash') : t('bkash')}
+              {formatPaymentMethodLabel(m, lang)}
             </button>
           ))}
         </div>
@@ -228,13 +254,9 @@ export function PaymentsPage() {
                       {formatBDT(p.amount_received, lang)}
                     </div>
                     <span
-                      className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                        p.payment_method === 'BKASH'
-                          ? 'bg-pink-100 text-pink-800'
-                          : 'bg-emerald-100 text-emerald-800'
-                      }`}
+                      className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${getPaymentMethodBadgeClass(p.payment_method)}`}
                     >
-                      {p.payment_method}
+                      {formatPaymentMethodLabel(p.payment_method, lang)}
                     </span>
                   </div>
                 </div>
@@ -359,13 +381,9 @@ export function PaymentsPage() {
                     <td className="p-3.5 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-2">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                            p.payment_method === 'BKASH'
-                              ? 'bg-pink-100 text-pink-800'
-                              : 'bg-emerald-100 text-emerald-800'
-                          }`}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${getPaymentMethodBadgeClass(p.payment_method)}`}
                         >
-                          {p.payment_method}
+                          {formatPaymentMethodLabel(p.payment_method, lang)}
                         </span>
                         <span
                           className={`text-base font-extrabold ${
@@ -489,38 +507,16 @@ export function PaymentsPage() {
                     className="w-full h-11 px-3 rounded-xl border-2 border-slate-300 font-bold"
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-bold mb-1">{t('paymentMethod')}</label>
-                  <select
-                    value={corrMethod}
-                    onChange={(e) => setCorrMethod(e.target.value as PaymentMethod)}
-                    className="w-full h-11 px-3 rounded-xl border border-slate-300"
-                  >
-                    <option value="CASH">{t('cash')}</option>
-                    <option value="BKASH">{t('bkash')}</option>
-                  </select>
-                </div>
-                {corrMethod === 'BKASH' && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="tel"
-                      inputMode="tel"
-                      required
-                      placeholder="01712345678"
-                      value={corrBkashNum}
-                      onChange={(e) => setCorrBkashNum(sanitizeBdPhoneInput(e.target.value))}
-                      className="h-10 px-3 rounded-lg border border-slate-300 text-sm"
-                    />
-                    <input
-                      type="text"
-                      required
-                      placeholder={t('bkashTrxId')}
-                      value={corrBkashTrx}
-                      onChange={(e) => setCorrBkashTrx(e.target.value)}
-                      className="h-10 px-3 rounded-lg border border-slate-300 text-sm"
-                    />
-                  </div>
-                )}
+                <PaymentMethodPicker
+                  value={corrMethod}
+                  onChange={setCorrMethod}
+                  refNumber={corrBkashNum}
+                  onRefNumberChange={setCorrBkashNum}
+                  refTrxId={corrBkashTrx}
+                  onRefTrxIdChange={setCorrBkashTrx}
+                  requireBkashFields={true}
+                  compact
+                />
               </div>
             )}
 

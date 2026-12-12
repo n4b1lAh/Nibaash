@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Banknote, CheckCircle2, Info, Smartphone, X } from 'lucide-react';
+import { CheckCircle2, Info, X } from 'lucide-react';
 import { AllocationPreview, PaymentMethod, PosReceiptData } from '../types';
 import { apiRequest } from '../api/client';
 import { useLanguage } from '../i18n/LanguageContext';
-import { formatBDT, formatMonthLabel, getBdMobileError, normalizeBdMobile, sanitizeBdPhoneInput } from '../utils/format';
+import { formatBDT, formatMonthLabel, getBdMobileError, normalizeBdMobile } from '../utils/format';
+import { PaymentMethodPicker } from './PaymentMethodPicker';
 
 interface CollectPaymentModalProps {
   tenantId: number;
@@ -86,6 +87,8 @@ export function CollectPaymentModal({
         return;
       }
       validBkashNum = normalized;
+    } else if (paymentMethod !== 'CASH') {
+      validBkashNum = bkashNumber.trim() || undefined;
     }
 
     setSubmitting(true);
@@ -97,7 +100,7 @@ export function CollectPaymentModal({
           amountReceived: num,
           paymentMethod,
           bkashNumber: validBkashNum,
-          bkashTrxId: paymentMethod === 'BKASH' ? bkashTrxId.trim() : undefined,
+          bkashTrxId: paymentMethod !== 'CASH' ? bkashTrxId.trim() || undefined : undefined,
           remarks: remarks.trim(),
         }),
       });
@@ -245,76 +248,16 @@ export function CollectPaymentModal({
             </div>
           )}
 
-          {/* Payment Method Big Toggle Buttons */}
-          <div>
-            <label className="block text-sm font-bold text-slate-800 mb-1.5">
-              {t('paymentMethod')} *
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('CASH')}
-                className={`h-14 rounded-xl border-2 font-bold text-base flex items-center justify-center gap-2 transition ${
-                  paymentMethod === 'CASH'
-                    ? 'bg-emerald-600 border-emerald-700 text-white shadow'
-                    : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <Banknote className="w-5 h-5" />
-                <span>{t('cash')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('BKASH')}
-                className={`h-14 rounded-xl border-2 font-bold text-base flex items-center justify-center gap-2 transition ${
-                  paymentMethod === 'BKASH'
-                    ? 'bg-pink-600 border-pink-700 text-white shadow'
-                    : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <Smartphone className="w-5 h-5" />
-                <span>{t('bkash')}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* bKash Extra Fields */}
-          {paymentMethod === 'BKASH' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-pink-50 border border-pink-200 p-3.5 rounded-xl">
-              <div>
-                <label className="block text-sm font-bold text-pink-950 mb-1">
-                  {t('bkashNumber')} *
-                </label>
-                <input
-                  type="tel"
-                  inputMode="tel"
-                  required
-                  value={bkashNumber}
-                  onChange={(e) => setBkashNumber(sanitizeBdPhoneInput(e.target.value))}
-                  placeholder="01712345678"
-                  className="w-full h-11 px-3 rounded-lg border border-pink-300 bg-white text-base"
-                />
-                {bkashNumber && !normalizeBdMobile(bkashNumber) && (
-                  <p className="text-[11px] font-bold text-rose-700 mt-1">
-                    {getBdMobileError(lang)}
-                  </p>
-                )}
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-pink-950 mb-1">
-                  {t('bkashTrxId')} *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={bkashTrxId}
-                  onChange={(e) => setBkashTrxId(e.target.value)}
-                  placeholder="e.g. BKS8A72K1"
-                  className="w-full h-11 px-3 rounded-lg border border-pink-300 bg-white text-base uppercase"
-                />
-              </div>
-            </div>
-          )}
+          {/* Payment Method Picker (Cash, bKash + Custom Methods!) */}
+          <PaymentMethodPicker
+            value={paymentMethod}
+            onChange={setPaymentMethod}
+            refNumber={bkashNumber}
+            onRefNumberChange={setBkashNumber}
+            refTrxId={bkashTrxId}
+            onRefTrxIdChange={setBkashTrxId}
+            requireBkashFields={true}
+          />
 
           {/* Remarks */}
           <div>

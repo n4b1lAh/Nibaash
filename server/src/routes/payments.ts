@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   assertCanAccessProperty,
+  requireAdmin,
   requireAuth,
   resolveScopedPropertyId,
   toAuditActor,
@@ -10,12 +11,55 @@ import {
   correctOrReversePayment,
   getPosReceiptData,
   logReceiptPrint,
+  normalizePaymentMethod,
   PaymentMethod,
   previewPaymentAllocation,
 } from '../services/accounting.js';
 
 const router = Router();
 router.use(requireAuth);
+
+router.get('/methods', (req, res) => {
+  const methods = req.db.all<{ id: number; name: string; is_default: number }>(
+    `SELECT id, name, is_default FROM payment_methods ORDER BY is_default DESC, id ASC`
+  );
+  res.json({ methods });
+});
+
+router.post('/methods', (req, res) => {
+  const { name } = req.body as { name?: string };
+  const clean = String(name ?? '').trim();
+  if (!clean) {
+    res.status(400).json({ error: 'Payment method name is required' });
+    return;
+  }
+  const normalized = normalizePaymentMethod(req.db, clean);
+  const methods = req.db.all<{ id: number; name: string; is_default: number }>(
+    `SELECT id, name, is_default FROM payment_methods ORDER BY is_default DESC, id ASC`
+  );
+  res.status(201).json({ method: normalized, methods });
+});
+
+router.delete('/methods/:id', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = req.db.get<{ id: number; name: string; is_default: number }>(
+    `SELECT id, name, is_default FROM payment_methods WHERE id = ?`,
+    id
+  );
+  if (!existing) {
+    res.status(404).json({ error: 'Payment method not found' });
+    return;
+  }
+  if (existing.is_default === 1) {
+    res.status(400).json({ error: 'Default payment methods (Cash, bKash) cannot be deleted' });
+    return;
+  }
+  req.db.run(`DELETE FROM payment_methods WHERE id = ?`, id);
+  const methods = req.db.all<{ id: number; name: string; is_default: number }>(
+    `SELECT id, name, is_default FROM payment_methods ORDER BY is_default DESC, id ASC`
+  );
+  res.json({ ok: true, methods });
+});
 
 router.get('/', (req, res) => {
   try {
@@ -25,7 +69,7 @@ router.get('/', (req, res) => {
     );
     const startDate = req.query.startDate as string | undefined;
     const endDate = req.query.endDate as string | undefined;
-    const method = String(req.query.method ?? '').toUpperCase();
+    const method = String(req.query.method ?? '').trim();
     const search = String(req.query.search ?? '').trim().toLowerCase();
 
     const params: unknown[] = [];
@@ -38,8 +82,8 @@ router.get('/', (req, res) => {
       where += ` AND pay.payment_date BETWEEN ? AND ?`;
       params.push(startDate, endDate);
     }
-    if (method === 'CASH' || method === 'BKASH') {
-      where += ` AND pay.payment_method = ?`;
+    if (method && method.toUpperCase() !== 'ALL') {
+      where += ` AND LOWER(pay.payment_method) = LOWER(?)`;
       params.push(method);
     }
     if (search) {

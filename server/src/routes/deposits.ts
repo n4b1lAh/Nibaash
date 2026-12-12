@@ -11,6 +11,7 @@ import {
   getTenantSecurityDepositSummary,
   refundSecurityDeposit,
 } from '../services/accounting.js';
+import { compareByFloorAndUnit } from '../utils/unitSort.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -35,29 +36,31 @@ router.get('/', (req, res) => {
       params.push(q, q, q, q);
     }
 
-    const rows = req.db.all<Record<string, unknown>>(
-      `SELECT t.id AS tenant_id, t.name AS tenant_name, t.mobile, t.status AS tenant_status,
-              t.move_in_date, t.move_out_date,
-              p.id AS property_id, p.name AS property_name, u.unit_number,
-              ROUND(COALESCE((SELECT SUM(amount) FROM security_deposit_transactions sd WHERE sd.tenant_id = t.id AND sd.transaction_type = 'OPENING'), 0), 2) AS opening_deposit,
-              ROUND(COALESCE((SELECT SUM(amount) FROM security_deposit_transactions sd WHERE sd.tenant_id = t.id AND sd.transaction_type = 'ADDITIONAL'), 0), 2) AS additional_deposit,
-              ROUND(COALESCE((SELECT SUM(amount) FROM security_deposit_transactions sd WHERE sd.tenant_id = t.id AND sd.transaction_type = 'OVERPAYMENT_TRANSFER'), 0), 2) AS overpayment_transfers,
-              ROUND(COALESCE((SELECT SUM(amount) FROM security_deposit_transactions sd WHERE sd.tenant_id = t.id AND sd.transaction_type = 'REFUND'), 0), 2) AS total_refunded,
-              ROUND(COALESCE((SELECT SUM(
-                CASE
-                  WHEN sd.transaction_type IN ('OPENING', 'ADDITIONAL', 'OVERPAYMENT_TRANSFER') THEN sd.amount
-                  WHEN sd.transaction_type IN ('REFUND', 'REVERSAL') THEN -sd.amount
-                  ELSE 0
-                END
-              ) FROM security_deposit_transactions sd WHERE sd.tenant_id = t.id), 0), 2) AS current_deposit_balance,
-              ROUND(COALESCE((SELECT SUM(mb.remaining_amount) FROM monthly_bills mb WHERE mb.tenant_id = t.id AND mb.remaining_amount > 0), 0), 2) AS separate_outstanding_due
-       FROM tenants t
-       INNER JOIN properties p ON p.id = t.property_id
-       INNER JOIN units u ON u.id = t.unit_id
-       ${where}
-       ORDER BY current_deposit_balance DESC, t.id DESC`,
-      ...params
-    );
+    const rows = req.db
+      .all<Record<string, unknown>>(
+        `SELECT t.id AS tenant_id, t.name AS tenant_name, t.mobile, t.status AS tenant_status,
+                t.move_in_date, t.move_out_date,
+                p.id AS property_id, p.name AS property_name, u.floor AS floor, u.unit_number,
+                ROUND(COALESCE((SELECT SUM(amount) FROM security_deposit_transactions sd WHERE sd.tenant_id = t.id AND sd.transaction_type = 'OPENING'), 0), 2) AS opening_deposit,
+                ROUND(COALESCE((SELECT SUM(amount) FROM security_deposit_transactions sd WHERE sd.tenant_id = t.id AND sd.transaction_type = 'ADDITIONAL'), 0), 2) AS additional_deposit,
+                ROUND(COALESCE((SELECT SUM(amount) FROM security_deposit_transactions sd WHERE sd.tenant_id = t.id AND sd.transaction_type = 'OVERPAYMENT_TRANSFER'), 0), 2) AS overpayment_transfers,
+                ROUND(COALESCE((SELECT SUM(amount) FROM security_deposit_transactions sd WHERE sd.tenant_id = t.id AND sd.transaction_type = 'REFUND'), 0), 2) AS total_refunded,
+                ROUND(COALESCE((SELECT SUM(
+                  CASE
+                    WHEN sd.transaction_type IN ('OPENING', 'ADDITIONAL', 'OVERPAYMENT_TRANSFER') THEN sd.amount
+                    WHEN sd.transaction_type IN ('REFUND', 'REVERSAL') THEN -sd.amount
+                    ELSE 0
+                  END
+                ) FROM security_deposit_transactions sd WHERE sd.tenant_id = t.id), 0), 2) AS current_deposit_balance,
+                ROUND(COALESCE((SELECT SUM(mb.remaining_amount) FROM monthly_bills mb WHERE mb.tenant_id = t.id AND mb.remaining_amount > 0), 0), 2) AS separate_outstanding_due
+         FROM tenants t
+         INNER JOIN properties p ON p.id = t.property_id
+         INNER JOIN units u ON u.id = t.unit_id
+         ${where}
+         ORDER BY current_deposit_balance DESC, t.id DESC`,
+        ...params
+      )
+      .sort(compareByFloorAndUnit);
 
     const transactions = req.db.all<Record<string, unknown>>(
       `SELECT sd.*, p.name AS property_name, u.unit_number, t.name AS tenant_name
@@ -81,8 +84,26 @@ router.get('/', (req, res) => {
 router.get('/tenant/:tenantId', (req, res) => {
   try {
     const tenantId = Number(req.params.tenantId);
-    const tenant = req.db.get<{ property_id: number }>(
-      `SELECT property_id FROM tenants WHERE id = ?`,
+    const tenant = req.db.get<{
+      id: number;
+      property_id: number;
+      name: string;
+      mobile: string;
+      status: string;
+      move_in_date: string;
+      move_out_date: string | null;
+      property_name: string;
+      unit_number: string;
+      floor: string;
+      separate_outstanding_due: number;
+    }>(
+      `SELECT t.id, t.property_id, t.name, t.mobile, t.status, t.move_in_date, t.move_out_date,
+              p.name AS property_name, u.unit_number, u.floor,
+              ROUND(COALESCE((SELECT SUM(mb.remaining_amount) FROM monthly_bills mb WHERE mb.tenant_id = t.id AND mb.remaining_amount > 0), 0), 2) AS separate_outstanding_due
+       FROM tenants t
+       INNER JOIN properties p ON p.id = t.property_id
+       INNER JOIN units u ON u.id = t.unit_id
+       WHERE t.id = ?`,
       tenantId
     );
     if (!tenant) {
@@ -91,7 +112,7 @@ router.get('/tenant/:tenantId', (req, res) => {
     }
     assertCanAccessProperty(req.user!, tenant.property_id);
     const summary = getTenantSecurityDepositSummary(req.db, tenantId);
-    res.json({ deposit: summary });
+    res.json({ tenant, deposit: summary });
   } catch (err) {
     const status = (err as { status?: number }).status ?? 400;
     res.status(status).json({ error: err instanceof Error ? err.message : String(err) });
@@ -105,7 +126,7 @@ router.post('/add', (req, res) => {
         tenantId?: number;
         amount?: number;
         transactionType?: 'OPENING' | 'ADDITIONAL';
-        paymentMethod?: 'CASH' | 'BKASH';
+        paymentMethod?: string;
         bkashTrxId?: string;
         bkashNumber?: string;
         notes?: string;
@@ -151,7 +172,7 @@ router.post('/refund', requireAdmin, (req, res) => {
     const { tenantId, amount, paymentMethod, bkashTrxId, bkashNumber, notes } = req.body as {
       tenantId?: number;
       amount?: number;
-      paymentMethod?: 'CASH' | 'BKASH';
+      paymentMethod?: string;
       bkashTrxId?: string;
       bkashNumber?: string;
       notes?: string;

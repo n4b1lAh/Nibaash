@@ -110,6 +110,8 @@ router.post('/', (req, res) => {
       meterRatePerUnit,
       openingSecurityDeposit,
       depositPaymentMethod,
+      depositBkashNumber,
+      depositBkashTrxId,
       notes,
     } = req.body as {
       propertyId?: number;
@@ -125,7 +127,9 @@ router.post('/', (req, res) => {
       fixedElectricityAmount?: number;
       meterRatePerUnit?: number;
       openingSecurityDeposit?: number;
-      depositPaymentMethod?: 'CASH' | 'BKASH';
+      depositPaymentMethod?: string;
+      depositBkashNumber?: string;
+      depositBkashTrxId?: string;
       notes?: string;
     };
 
@@ -264,6 +268,8 @@ router.post('/', (req, res) => {
             amount: Number(openingSecurityDeposit),
             transactionType: 'OPENING',
             paymentMethod: depositPaymentMethod ?? 'CASH',
+            bkashNumber: depositBkashNumber,
+            bkashTrxId: depositBkashTrxId,
             notes: 'Opening Security Deposit at move-in',
           },
           actor
@@ -420,7 +426,7 @@ router.post('/:id/move-out', (req, res) => {
       notes?: string;
       depositAction?: 'NONE' | 'REFUND' | 'ADD';
       depositAmount?: number;
-      depositPaymentMethod?: 'CASH' | 'BKASH';
+      depositPaymentMethod?: string;
       depositBkashNumber?: string;
       depositBkashTrxId?: string;
       depositNotes?: string;
