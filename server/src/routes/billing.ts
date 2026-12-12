@@ -198,6 +198,32 @@ router.post('/electricity', (req, res) => {
   }
 });
 
+router.get('/electricity-history/:tenantId', (req, res) => {
+  try {
+    const tenantId = Number(req.params.tenantId);
+    const tenant = req.db.get<{ property_id: number }>(
+      `SELECT property_id FROM tenants WHERE id = ?`,
+      tenantId
+    );
+    if (!tenant) {
+      res.status(404).json({ error: 'Tenant not found' });
+      return;
+    }
+    assertCanAccessProperty(req.user!, tenant.property_id);
+
+    const history = req.db.all(
+      `SELECT * FROM electricity_bills
+       WHERE tenant_id = ?
+       ORDER BY billing_month DESC, id DESC`,
+      tenantId
+    );
+    res.json({ history });
+  } catch (err) {
+    const status = (err as { status?: number }).status ?? 400;
+    res.status(status).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
 router.post('/discount', (req, res) => {
   try {
     const { monthlyBillId, amount, reason } = req.body as {

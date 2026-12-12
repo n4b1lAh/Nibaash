@@ -9,6 +9,7 @@ import { LoadingIndicator } from '../components/LoadingIndicator';
 
 interface BillRow {
   id: number;
+  tenant_id: number;
   property_name: string;
   unit_number: string;
   tenant_name: string;
@@ -50,13 +51,25 @@ export function BillingPage() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
 
-  // Electricity Modal
+  // Electricity Modal + Meter History
   const [elecBill, setElecBill] = useState<BillRow | null>(null);
   const [elecMode, setElecMode] = useState<ElectricityMode>('METER');
   const [fixedAmt, setFixedAmt] = useState('0');
   const [prevRead, setPrevRead] = useState('0');
   const [currRead, setCurrRead] = useState('0');
   const [unitRate, setUnitRate] = useState('10');
+  const [elecHistory, setElecHistory] = useState<
+    Array<{
+      id: number;
+      billing_month: string;
+      billing_mode: ElectricityMode;
+      previous_reading: number | null;
+      current_reading: number | null;
+      units_consumed: number | null;
+      rate_per_unit: number | null;
+      total_bill: number;
+    }>
+  >([]);
 
   // Manage Discount Modal (Add + Edit + Undo/Reverse!)
   const [discountBill, setDiscountBill] = useState<BillRow | null>(null);
@@ -126,13 +139,31 @@ export function BillingPage() {
     }
   };
 
-  const openElecModal = (b: BillRow) => {
+  const openElecModal = async (b: BillRow) => {
     setElecBill(b);
     setElecMode(b.electricity_mode);
     setFixedAmt(String(b.electricity_amount || 0));
     setPrevRead(String(b.previous_reading ?? b.last_meter_reading ?? 0));
     setCurrRead(String(b.current_reading ?? b.last_meter_reading ?? 0));
     setUnitRate(String(b.rate_per_unit ?? 10));
+    setElecHistory([]);
+    try {
+      const res = await apiRequest<{
+        history: Array<{
+          id: number;
+          billing_month: string;
+          billing_mode: ElectricityMode;
+          previous_reading: number | null;
+          current_reading: number | null;
+          units_consumed: number | null;
+          rate_per_unit: number | null;
+          total_bill: number;
+        }>;
+      }>(`/billing/electricity-history/${b.tenant_id}`);
+      setElecHistory(res.history);
+    } catch {
+      setElecHistory([]);
+    }
   };
 
   const submitElectricity = async (e: React.FormEvent) => {
@@ -478,12 +509,12 @@ export function BillingPage() {
         </table>
       </div>
 
-      {/* Electricity Modal (All 4 Modes!) */}
+      {/* Electricity Modal (All 4 Modes + Past Meter Reading History!) */}
       {elecBill && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 h-[100dvh] bg-black/60 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
           <form
             onSubmit={submitElectricity}
-            className="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl"
+            className="bg-white rounded-2xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] overflow-y-auto p-5 space-y-4 shadow-2xl"
           >
             <h3 className="text-lg font-extrabold flex items-center gap-2">
               <Zap className="w-5 h-5 text-amber-500" />
@@ -582,6 +613,40 @@ export function BillingPage() {
                 {t('save')}
               </button>
             </div>
+
+            {/* Meter Reading History for This Tenant/Unit */}
+            {elecHistory.length > 0 && (
+              <div className="border-t border-slate-200 pt-3 space-y-2">
+                <div className="text-xs font-extrabold uppercase text-slate-600">
+                  {lang === 'bn' ? 'আগের মাসের মিটার ও বিল ইতিহাস' : 'Meter Reading & Bill History'}
+                </div>
+                <div className="space-y-1.5 max-h-44 overflow-y-auto">
+                  {elecHistory.map((h) => (
+                    <div
+                      key={h.id}
+                      className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <div className="font-bold text-slate-900">
+                          {formatMonthLabel(h.billing_month, lang)}
+                        </div>
+                        {h.billing_mode === 'METER' ? (
+                          <div className="text-[11px] font-mono text-slate-600">
+                            {h.previous_reading ?? '—'} → {h.current_reading ?? '—'} (
+                            {h.units_consumed ?? 0}u × ৳{h.rate_per_unit ?? 0})
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-slate-500">{h.billing_mode}</div>
+                        )}
+                      </div>
+                      <div className="font-extrabold text-sky-900 shrink-0">
+                        {formatBDT(h.total_bill, lang)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </form>
         </div>
       )}

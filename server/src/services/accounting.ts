@@ -1562,6 +1562,13 @@ export function getTenantLedger(db: AppDatabase, tenantId: number, now?: Date) {
     tenantId
   );
 
+  const electricityBills = db.all<Record<string, unknown>>(
+    `SELECT * FROM electricity_bills
+     WHERE tenant_id = ?
+     ORDER BY billing_month DESC, id DESC`,
+    tenantId
+  );
+
   const deposit = getTenantSecurityDepositSummary(db, tenantId);
 
   let totalOutstanding = 0;
@@ -1602,6 +1609,7 @@ export function getTenantLedger(db: AppDatabase, tenantId: number, now?: Date) {
       securityDepositBalance: deposit.currentBalance,
     },
     bills: enrichedBills,
+    electricityBills,
     payments,
     rentChanges,
     discounts,

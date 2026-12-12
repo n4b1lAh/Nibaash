@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Calendar,
+  Check,
+  Copy,
   Edit3,
   IdCard,
   MapPin,
@@ -84,6 +86,19 @@ interface TenantLedgerData {
     status: string;
     isOverdue: boolean;
   }>;
+  electricityBills?: Array<{
+    id: number;
+    billing_month: string;
+    billing_mode: ElectricityMode;
+    previous_reading: number | null;
+    current_reading: number | null;
+    units_consumed: number | null;
+    rate_per_unit: number | null;
+    total_bill: number;
+    entered_by_name: string;
+    entered_at: string;
+    notes: string;
+  }>;
   payments: Array<{
     id: number;
     receipt_number: string;
@@ -125,6 +140,7 @@ export function TenantsPage() {
   const [showMoveOutModal, setShowMoveOutModal] = useState(false);
   const [showCollectModal, setShowCollectModal] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState<PosReceiptData | null>(null);
+  const [copiedElecHistory, setCopiedElecHistory] = useState(false);
 
   // Edit Tenant Info State
   const [editName, setEditName] = useState('');
@@ -395,6 +411,34 @@ export function TenantsPage() {
       setActiveReceipt(res.receipt);
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to load receipt');
+    }
+  };
+
+  const handleCopyElectricityHistory = async () => {
+    if (!selectedLedger?.electricityBills?.length) return;
+    const ten = selectedLedger.tenant;
+    const header =
+      lang === 'bn'
+        ? `নিবাস (Nibash) — বিদ্যুৎ মিটার ও বিল ইতিহাস\nপ্রপার্টি: ${ten.property_name} | রুম/দোকান: ${ten.unit_number}\nভাড়াটিয়া: ${ten.name}\n`
+        : `Nibash — Electricity Meter & Bill History\nProperty: ${ten.property_name} | Unit: ${ten.unit_number}\nTenant: ${ten.name}\n`;
+    const lines = selectedLedger.electricityBills.map((eb) => {
+      const m = formatMonthLabel(eb.billing_month, lang);
+      if (eb.billing_mode === 'METER') {
+        const prev = eb.previous_reading ?? '—';
+        const curr = eb.current_reading ?? '—';
+        const units = eb.units_consumed ?? 0;
+        const rate = eb.rate_per_unit ?? 0;
+        return `• ${m}: Prev ${prev} → Curr ${curr} (${units} units × ৳${rate}) = ৳${eb.total_bill}`;
+      }
+      return `• ${m} (${eb.billing_mode}): ৳${eb.total_bill}`;
+    });
+    const text = `${header}\n${lines.join('\n')}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedElecHistory(true);
+      setTimeout(() => setCopiedElecHistory(false), 2000);
+    } catch {
+      alert(text);
     }
   };
 
@@ -1221,6 +1265,133 @@ export function TenantsPage() {
                   </table>
                 </div>
               </div>
+
+              {/* Electricity Meter & Bill History (Mobile Cards + Desktop Table + Copy for WhatsApp) */}
+              {selectedLedger.electricityBills && selectedLedger.electricityBills.length > 0 && (
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <h3 className="font-extrabold text-slate-800 flex items-center gap-1.5">
+                      <Zap className="w-4 h-4 text-amber-500" />
+                      {lang === 'bn'
+                        ? 'বিদ্যুৎ মিটার ও বিল ইতিহাস'
+                        : 'Electricity Meter & Bill History'}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={handleCopyElectricityHistory}
+                      className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 font-bold text-xs inline-flex items-center gap-1.5"
+                    >
+                      {copiedElecHistory ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-700" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      {copiedElecHistory
+                        ? lang === 'bn'
+                          ? 'কপি হয়েছে!'
+                          : 'Copied!'
+                        : lang === 'bn'
+                          ? 'হিসাব কপি করুন (WhatsApp)'
+                          : 'Copy History (Share)'}
+                    </button>
+                  </div>
+
+                  {/* Mobile Cards */}
+                  <div className="md:hidden space-y-2">
+                    {selectedLedger.electricityBills.map((eb) => (
+                      <div
+                        key={eb.id}
+                        className="rounded-xl border border-sky-200 bg-sky-50/40 p-3 space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-extrabold text-slate-900 text-sm">
+                            {formatMonthLabel(eb.billing_month, lang)}
+                          </span>
+                          <span className="font-extrabold text-sky-900 text-sm">
+                            {formatBDT(eb.total_bill, lang)}
+                          </span>
+                        </div>
+                        {eb.billing_mode === 'METER' ? (
+                          <div className="grid grid-cols-3 gap-1.5 text-xs">
+                            <div className="bg-white rounded-lg p-1.5 border border-sky-100">
+                              <div className="text-[10px] text-slate-500 font-bold">
+                                {lang === 'bn' ? 'আগের → বর্তমান' : 'Prev → Curr'}
+                              </div>
+                              <div className="font-mono font-bold text-slate-900">
+                                {eb.previous_reading ?? '—'} → {eb.current_reading ?? '—'}
+                              </div>
+                            </div>
+                            <div className="bg-white rounded-lg p-1.5 border border-sky-100">
+                              <div className="text-[10px] text-slate-500 font-bold">
+                                {t('unitsConsumed')}
+                              </div>
+                              <div className="font-extrabold text-slate-900">
+                                {eb.units_consumed ?? 0}
+                              </div>
+                            </div>
+                            <div className="bg-white rounded-lg p-1.5 border border-sky-100">
+                              <div className="text-[10px] text-slate-500 font-bold">
+                                {lang === 'bn' ? 'দর/ইউনিট' : 'Rate/Unit'}
+                              </div>
+                              <div className="font-bold text-slate-900">
+                                {eb.rate_per_unit !== null ? formatBDT(eb.rate_per_unit, lang) : '—'}
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="text-xs text-slate-600 font-semibold">
+                            {lang === 'bn' ? 'ধরন:' : 'Mode:'} {eb.billing_mode}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop Table */}
+                  <div className="hidden md:block overflow-x-auto border border-sky-200 rounded-xl">
+                    <table className="w-full text-sm text-left">
+                      <thead className="bg-sky-50 text-xs uppercase text-sky-900">
+                        <tr>
+                          <th className="p-2.5">{lang === 'bn' ? 'মাস' : 'Month'}</th>
+                          <th className="p-2.5">{lang === 'bn' ? 'ধরন' : 'Mode'}</th>
+                          <th className="p-2.5 text-right">{t('prevReading')}</th>
+                          <th className="p-2.5 text-right">{t('currReading')}</th>
+                          <th className="p-2.5 text-right">{t('unitsConsumed')}</th>
+                          <th className="p-2.5 text-right">{t('ratePerUnit')}</th>
+                          <th className="p-2.5 text-right">{t('totalElectricity')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {selectedLedger.electricityBills.map((eb) => (
+                          <tr key={eb.id}>
+                            <td className="p-2.5 font-bold">
+                              {formatMonthLabel(eb.billing_month, lang)}
+                            </td>
+                            <td className="p-2.5 text-xs font-bold text-slate-600">
+                              {eb.billing_mode}
+                            </td>
+                            <td className="p-2.5 text-right font-mono">
+                              {eb.previous_reading !== null ? eb.previous_reading : '—'}
+                            </td>
+                            <td className="p-2.5 text-right font-mono font-bold">
+                              {eb.current_reading !== null ? eb.current_reading : '—'}
+                            </td>
+                            <td className="p-2.5 text-right font-bold">
+                              {eb.units_consumed !== null ? eb.units_consumed : '—'}
+                            </td>
+                            <td className="p-2.5 text-right">
+                              {eb.rate_per_unit !== null ? formatBDT(eb.rate_per_unit, lang) : '—'}
+                            </td>
+                            <td className="p-2.5 text-right font-extrabold text-sky-900">
+                              {formatBDT(eb.total_bill, lang)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
 
               {/* Payment History: Mobile Cards + Desktop Table */}
               <div>
