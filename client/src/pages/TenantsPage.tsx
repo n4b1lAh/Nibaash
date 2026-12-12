@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   Edit3,
+  FileText,
   IdCard,
   MapPin,
   Phone,
@@ -36,6 +37,7 @@ import { CollectPaymentModal } from '../components/CollectPaymentModal';
 import { PosReceiptModal } from '../components/PosReceiptModal';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { DateInput } from '../components/DateInput';
+import { exportStatementPdf } from '../utils/export';
 
 interface TenantListItem {
   id: number;
@@ -141,6 +143,7 @@ export function TenantsPage() {
   const [showCollectModal, setShowCollectModal] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState<PosReceiptData | null>(null);
   const [copiedElecHistory, setCopiedElecHistory] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState<'RENT' | 'ELEC' | null>(null);
 
   // Edit Tenant Info State
   const [editName, setEditName] = useState('');
@@ -411,6 +414,117 @@ export function TenantsPage() {
       setActiveReceipt(res.receipt);
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to load receipt');
+    }
+  };
+
+  const handleDownloadRentLedgerPdf = async () => {
+    if (!selectedLedger) return;
+    setExportingPdf('RENT');
+    try {
+      const ten = selectedLedger.tenant;
+      await exportStatementPdf({
+        title:
+          lang === 'bn'
+            ? 'মাস অনুযায়ী ভাড়া ও বকেয়া হিসাব'
+            : 'Month-wise Rent & Due Ledger',
+        tenantName: ten.name,
+        propertyName: ten.property_name,
+        unitNumber: ten.unit_number,
+        mobile: ten.mobile,
+        generatedDate: formatDateStr(getTodayDhaka(), lang),
+        summaryItems: [
+          { label: t('monthlyRent'), value: formatBDT(ten.monthly_rent, lang) },
+          {
+            label: t('totalOutstanding'),
+            value: formatBDT(selectedLedger.summary.totalOutstanding, lang),
+          },
+          {
+            label: t('currentBalance'),
+            value: formatBDT(selectedLedger.summary.securityDepositBalance, lang),
+          },
+        ],
+        columns: [
+          { label: lang === 'bn' ? 'মাস' : 'Month', align: 'left' },
+          { label: t('originalRent'), align: 'right' },
+          { label: lang === 'bn' ? 'বিদ্যুৎ বিল' : 'Electricity', align: 'right' },
+          { label: t('discount'), align: 'right' },
+          { label: t('netPayable'), align: 'right' },
+          { label: t('paid'), align: 'right' },
+          { label: t('remaining'), align: 'right' },
+          { label: t('status'), align: 'center' },
+        ],
+        rows: selectedLedger.bills.map((b) => [
+          formatMonthLabel(b.billing_month, lang),
+          formatBDT(b.base_rent, lang),
+          formatBDT(b.electricity_amount, lang),
+          b.discount_amount > 0 ? `-${formatBDT(b.discount_amount, lang)}` : '—',
+          formatBDT(b.total_payable, lang),
+          formatBDT(b.amount_paid, lang),
+          formatBDT(b.remaining_amount, lang),
+          b.isOverdue ? `${b.status} (OVERDUE)` : b.status,
+        ]),
+        filename: `nibash_rent_ledger_${ten.unit_number}_${getTodayDhaka()}.pdf`,
+      });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'PDF export failed');
+    } finally {
+      setExportingPdf(null);
+    }
+  };
+
+  const handleDownloadElecHistoryPdf = async () => {
+    if (!selectedLedger?.electricityBills?.length) return;
+    setExportingPdf('ELEC');
+    try {
+      const ten = selectedLedger.tenant;
+      const totalElec = selectedLedger.electricityBills.reduce(
+        (s, e) => s + Number(e.total_bill || 0),
+        0
+      );
+      await exportStatementPdf({
+        title:
+          lang === 'bn'
+            ? 'বিদ্যুৎ মিটার ও বিল ইতিহাস'
+            : 'Electricity Meter & Bill History',
+        tenantName: ten.name,
+        propertyName: ten.property_name,
+        unitNumber: ten.unit_number,
+        mobile: ten.mobile,
+        generatedDate: formatDateStr(getTodayDhaka(), lang),
+        summaryItems: [
+          {
+            label: lang === 'bn' ? 'মোট রেকর্ড মাস' : 'Total Months',
+            value: String(selectedLedger.electricityBills.length),
+          },
+          {
+            label: lang === 'bn' ? 'মোট বিদ্যুৎ বিল' : 'Total Electricity Billed',
+            value: formatBDT(totalElec, lang),
+          },
+        ],
+        columns: [
+          { label: lang === 'bn' ? 'মাস' : 'Month', align: 'left' },
+          { label: lang === 'bn' ? 'ধরন' : 'Mode', align: 'left' },
+          { label: t('prevReading'), align: 'right' },
+          { label: t('currReading'), align: 'right' },
+          { label: t('unitsConsumed'), align: 'right' },
+          { label: t('ratePerUnit'), align: 'right' },
+          { label: t('totalElectricity'), align: 'right' },
+        ],
+        rows: selectedLedger.electricityBills.map((eb) => [
+          formatMonthLabel(eb.billing_month, lang),
+          eb.billing_mode,
+          eb.previous_reading !== null ? String(eb.previous_reading) : '—',
+          eb.current_reading !== null ? String(eb.current_reading) : '—',
+          eb.units_consumed !== null ? String(eb.units_consumed) : '—',
+          eb.rate_per_unit !== null ? formatBDT(eb.rate_per_unit, lang) : '—',
+          formatBDT(eb.total_bill, lang),
+        ]),
+        filename: `nibash_electricity_history_${ten.unit_number}_${getTodayDhaka()}.pdf`,
+      });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'PDF export failed');
+    } finally {
+      setExportingPdf(null);
     }
   };
 
@@ -1106,9 +1220,26 @@ export function TenantsPage() {
 
               {/* Month-wise Due Ledger: Mobile Cards + Desktop Table */}
               <div>
-                <h3 className="font-extrabold text-slate-800 mb-2">
-                  {lang === 'bn' ? 'মাস অনুযায়ী ভাড়া ও বকেয়া হিসাব' : 'Month-wise Rent & Due Ledger'}
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <h3 className="font-extrabold text-slate-800">
+                    {lang === 'bn' ? 'মাস অনুযায়ী ভাড়া ও বকেয়া হিসাব' : 'Month-wise Rent & Due Ledger'}
+                  </h3>
+                  {selectedLedger.bills.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={exportingPdf === 'RENT'}
+                      onClick={handleDownloadRentLedgerPdf}
+                      className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 font-bold text-xs inline-flex items-center gap-1.5"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      {exportingPdf === 'RENT'
+                        ? t('loading')
+                        : lang === 'bn'
+                          ? 'পিডিএফ / প্রিন্ট (PDF)'
+                          : 'PDF Print'}
+                    </button>
+                  )}
+                </div>
 
                 {/* Mobile Cards (Zero Horizontal Scroll) */}
                 <div className="md:hidden space-y-2.5">
@@ -1276,24 +1407,39 @@ export function TenantsPage() {
                         ? 'বিদ্যুৎ মিটার ও বিল ইতিহাস'
                         : 'Electricity Meter & Bill History'}
                     </h3>
-                    <button
-                      type="button"
-                      onClick={handleCopyElectricityHistory}
-                      className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 font-bold text-xs inline-flex items-center gap-1.5"
-                    >
-                      {copiedElecHistory ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-700" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
-                      )}
-                      {copiedElecHistory
-                        ? lang === 'bn'
-                          ? 'কপি হয়েছে!'
-                          : 'Copied!'
-                        : lang === 'bn'
-                          ? 'হিসাব কপি করুন (WhatsApp)'
-                          : 'Copy History (Share)'}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={exportingPdf === 'ELEC'}
+                        onClick={handleDownloadElecHistoryPdf}
+                        className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 font-bold text-xs inline-flex items-center gap-1.5"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        {exportingPdf === 'ELEC'
+                          ? t('loading')
+                          : lang === 'bn'
+                            ? 'পিডিএফ / প্রিন্ট (PDF)'
+                            : 'PDF Print'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCopyElectricityHistory}
+                        className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 font-bold text-xs inline-flex items-center gap-1.5"
+                      >
+                        {copiedElecHistory ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-700" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        {copiedElecHistory
+                          ? lang === 'bn'
+                            ? 'কপি হয়েছে!'
+                            : 'Copied!'
+                          : lang === 'bn'
+                            ? 'হিসাব কপি করুন (WhatsApp)'
+                            : 'Copy History (Share)'}
+                      </button>
+                    </div>
                   </div>
 
                   {/* Mobile Cards */}
