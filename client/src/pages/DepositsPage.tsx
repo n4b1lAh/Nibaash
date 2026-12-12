@@ -75,7 +75,7 @@ interface TenantDepositDetail {
   };
   deposit: {
     openingDeposit: number;
-    additionalDeposits: number;
+    additionalDeposit: number;
     overpaymentTransfers: number;
     totalRefunded: number;
     currentBalance: number;
@@ -238,7 +238,7 @@ export function DepositsPage() {
           },
           {
             label: lang === 'bn' ? 'অতিরিক্ত জমা' : 'Additional / Excess',
-            value: formatBDT(dep.additionalDeposits + dep.overpaymentTransfers, lang),
+            value: formatBDT((dep.additionalDeposit || 0) + (dep.overpaymentTransfers || 0), lang),
           },
           {
             label: t('refunded'),
@@ -548,12 +548,12 @@ export function DepositsPage() {
                     {tx.property_name} ({tx.unit_number})
                   </td>
                   <td className="p-2.5 font-bold">{tx.tenant_name}</td>
-                  <td className="p-2.5">
+                  <td className="p-2.5 whitespace-nowrap">
                     <span
-                      className={`text-xs font-extrabold px-2 py-0.5 rounded-full ${
+                      className={`text-xs font-bold ${
                         tx.transaction_type === 'REFUND' || tx.transaction_type === 'REVERSAL'
-                          ? 'bg-rose-100 text-rose-800'
-                          : 'bg-indigo-100 text-indigo-800'
+                          ? 'text-rose-700'
+                          : 'text-slate-800'
                       }`}
                     >
                       {formatDepositTypeLabel(tx.transaction_type, lang)}
@@ -643,8 +643,8 @@ export function DepositsPage() {
                       </div>
                       <div className="text-base font-extrabold text-teal-900 mt-0.5">
                         {formatBDT(
-                          detailData.deposit.additionalDeposits +
-                            detailData.deposit.overpaymentTransfers,
+                          (detailData.deposit.additionalDeposit || 0) +
+                            (detailData.deposit.overpaymentTransfers || 0),
                           lang
                         )}
                       </div>
@@ -723,15 +723,13 @@ export function DepositsPage() {
                                   {formatDateStr(tx.transaction_date, lang)} •{' '}
                                   {tx.transaction_time.slice(0, 5)}
                                 </div>
-                                <span
-                                  className={`inline-block mt-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                                    isOut
-                                      ? 'bg-rose-100 text-rose-800'
-                                      : 'bg-indigo-100 text-indigo-800'
+                                <div
+                                  className={`mt-0.5 text-xs font-bold ${
+                                    isOut ? 'text-rose-700' : 'text-slate-700'
                                   }`}
                                 >
                                   {formatDepositTypeLabel(tx.transaction_type, lang)}
-                                </span>
+                                </div>
                               </div>
                               <div className="text-right">
                                 <div
@@ -805,12 +803,10 @@ export function DepositsPage() {
                                     {tx.transaction_time.slice(0, 5)}
                                   </div>
                                 </td>
-                                <td className="p-3">
+                                <td className="p-3 whitespace-nowrap">
                                   <span
-                                    className={`text-xs font-extrabold px-2 py-0.5 rounded-full ${
-                                      isOut
-                                        ? 'bg-rose-100 text-rose-800'
-                                        : 'bg-indigo-100 text-indigo-800'
+                                    className={`text-xs font-bold ${
+                                      isOut ? 'text-rose-700' : 'text-slate-800'
                                     }`}
                                   >
                                     {formatDepositTypeLabel(tx.transaction_type, lang)}
