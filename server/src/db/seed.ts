@@ -69,13 +69,9 @@ export function seedDatabaseIfEmpty(db: AppDatabase): boolean {
     propIds.push(r.lastInsertRowid);
   }
 
-  // 2. Create Admin + 4 Property-Specific Cashiers
-  const defaultAdminPlain =
-    process.env.ADMIN_DEFAULT_PASSWORD && process.env.ADMIN_DEFAULT_PASSWORD.trim().length >= 4
-      ? process.env.ADMIN_DEFAULT_PASSWORD.trim()
-      : 'admin123';
-  const adminPass = bcrypt.hashSync(defaultAdminPlain, 10);
-  const adminEnc = encryptPasswordForAdmin(defaultAdminPlain);
+  // 2. Create Super Admin + 4 Property-Specific Cashiers
+  const adminPass = bcrypt.hashSync('admin123', 10);
+  const adminEnc = encryptPasswordForAdmin('admin123');
   const cashierPass = bcrypt.hashSync('cashier123', 10);
   const cashierEnc = encryptPasswordForAdmin('cashier123');
 
@@ -538,30 +534,6 @@ export function seedDatabaseIfEmpty(db: AppDatabase): boolean {
   createDatabaseBackup(db, 'AUTO', { id: null, fullName: 'System', role: 'SYSTEM' });
 
   return true;
-}
-
-/**
- * If ADMIN_DEFAULT_PASSWORD is set in the hosting environment (e.g. Render Environment tab),
- * ensures the primary `admin` account uses that password on startup without exposing it in GitHub.
- */
-export function syncAdminPasswordFromEnv(db: AppDatabase): void {
-  const envPass = process.env.ADMIN_DEFAULT_PASSWORD?.trim();
-  if (!envPass || envPass.length < 4) return;
-
-  const admin = db.get<{ id: number; password_hash: string }>(
-    `SELECT id, password_hash FROM users WHERE username = 'admin' LIMIT 1`
-  );
-  if (!admin) return;
-  if (bcrypt.compareSync(envPass, admin.password_hash)) return;
-
-  const dt = getBangladeshDateTime();
-  db.run(
-    `UPDATE users SET password_hash = ?, password_encrypted = ?, is_active = 1, updated_at = ? WHERE id = ?`,
-    bcrypt.hashSync(envPass, 10),
-    encryptPasswordForAdmin(envPass),
-    dt.iso,
-    admin.id
-  );
 }
 
 // Allow running directly via `npm run seed`
