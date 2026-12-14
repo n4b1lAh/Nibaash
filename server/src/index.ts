@@ -1,7 +1,7 @@
 import cron from 'node-cron';
 import { AppDatabase, getBangladeshDateTime } from './db/database.js';
 import { initializeSchema } from './db/schema.js';
-import { seedDatabaseIfEmpty } from './db/seed.js';
+import { seedDatabaseIfEmpty, syncAdminPasswordFromEnv } from './db/seed.js';
 import { createApp } from './app.js';
 import { generateMonthlyRentForMonth } from './services/accounting.js';
 import { createDatabaseBackup, getCloudBackupSettings } from './services/backup.js';
@@ -14,6 +14,7 @@ const seeded = seedDatabaseIfEmpty(db);
 if (seeded) {
   console.log('[Vaara] Seeded initial demo properties, users, tenants, bills, and backup.');
 }
+syncAdminPasswordFromEnv(db);
 
 // Startup catch-up: ensure current month rent is generated on/after the 1st for all occupied units
 const systemActor = { id: null, fullName: 'System Scheduler', role: 'SYSTEM' as const };
